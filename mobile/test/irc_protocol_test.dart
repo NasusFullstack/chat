@@ -122,4 +122,11 @@ void main() {
     final bytes = encodeLine('PING :1');
     expect(bytes.sublist(bytes.length - 2), [13, 10]);
   });
+
+  test('줄 안의 CR/LF/NUL 은 공백으로 - 한 줄로만 나간다(A34)', () {
+    final bytes = encodeLine('PRIVMSG #a :안녕\r\nQUIT :bye\x00');
+    final body = bytes.sublist(0, bytes.length - 2);
+    expect(body.where((b) => b == 13 || b == 10 || b == 0), isEmpty);
+    expect(bytes.sublist(bytes.length - 2), [13, 10]);
+  });
 }

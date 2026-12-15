@@ -65,6 +65,11 @@ if msgs:
 check("잘린 쓰레기가 채팅 메시지로 새지 않아야 함", len(msgs) == 0,
       f"{len(msgs)}건이 채팅으로 샜음 - 채널에 긴 쓰레기 문자열이 그대로 보임")
 
+# 한 줄에 CR/LF/NUL 이 섞여도 서버에는 한 줄로만 나간다(A34·R-05: 명령 끼워 넣기 막기)
+wire = irc_protocol.encode_line(irc_protocol.format_privmsg("#a", "안녕\r\nQUIT :bye\x00"))
+check("보낼 줄의 CR-LF 는 끝에 하나뿐", wire.count(b"\r\n") == 1 and wire.endswith(b"\r\n")
+      and b"\n" not in wire[:-1] and b"\r" not in wire[:-2] and b"\x00" not in wire, wire)
+
 print()
 if fails:
     print(f"확인된 문제 {len(fails)}건: {fails}")

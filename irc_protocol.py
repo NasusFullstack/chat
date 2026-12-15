@@ -91,6 +91,7 @@ def parse_line(line: str) -> IrcMessage:
 
 
 def encode_line(text: str) -> bytes:
+    text = text.translate({13: 32, 10: 32, 0: 32})
     return (text + "\r\n").encode("utf-8", errors="replace")
 
 

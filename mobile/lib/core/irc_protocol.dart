@@ -116,7 +116,8 @@ List<String> _words(String text) =>
     text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
 
 /// 보낼 한 줄을 바이트로. IRC는 줄 끝이 CR-LF다.
-List<int> encodeLine(String text) => utf8.encode('$text\r\n');
+List<int> encodeLine(String text) =>
+    utf8.encode("${text.replaceAll(RegExp(r'[\r\n\x00]'), ' ')}\r\n");
 
 String formatPass(String password) => 'PASS $password';
 
