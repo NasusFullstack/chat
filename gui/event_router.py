@@ -11,8 +11,11 @@
 새 이벤트를 지원하려면: 처리 함수 하나 만들고 아래 EVENT_HANDLERS에 한 줄 추가하면 끝.
 표에 없는 이벤트는 조용히 무시된다(구버전 코어가 모르는 이벤트를 보내도 죽지 않게).
 """
+import json
+
 import avatar_store
 import error_log
+import irc_protocol
 from chat_core import events as domain_events
 
 
@@ -113,13 +116,37 @@ def _channel_join_failed(view, event):
         view.warn("채널 입장 실패", event.text)
 
 
+def diag_line(line) -> str:
+    """오류 기록에 남길 서버 줄 - **명령·대상만, 본문은 길이만**(R-16·A32·F10·B23).
+
+    오류 기록(friendchat_error.log)은 문제를 알릴 때 남에게 보내는 파일이다. 받은 줄을
+    그대로 적으면 그 사이 오간 대화·귓속말이 같이 간다. 무슨 일이 있었는지(KICK·PART·
+    numeric 등)와 어느 채널인지만 알면 원인을 찾는 데는 충분하다.
+    """
+    line = str(line)
+    if line.startswith("{"):
+        try:
+            data = json.loads(line)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return f"type={data.get('type', '?')} channel={data.get('channel', '')} ({len(line)}자)"
+        return f"(JSON {len(line)}자)"
+    try:
+        msg = irc_protocol.parse_line(line)
+    except Exception:  # noqa: BLE001 - 진단 기록은 무슨 일이 있어도 남아야 한다
+        return f"({len(line)}자)"
+    target = msg.params[0] if len(msg.params) > 1 else ""
+    return f"{msg.command} {target} (본문 {len(msg.trailing)}자)".replace("  ", " ")
+
+
 def _channel_left(view, event):
     # 채널에서 빠지면 채팅이 통째로 사라지고 입력창까지 잠긴다. 내가 나가기를 누른 게
-    # 아닌데 이 일이 벌어지면 원인을 알 방법이 없으므로, 그 직전에 서버가 보낸 줄들을
-    # 같이 남긴다(재현이 안 되는 사고의 유일한 단서)
+    # 아닌데 이 일이 벌어지면 원인을 알 방법이 없으므로, 그 직전에 서버가 보낸 줄들의
+    # **모양**(명령·대상)을 같이 남긴다(재현이 안 되는 사고의 유일한 단서). 본문은 안 남긴다
     error_log.log_text(
-        f"채널 {event.channel}에서 빠짐. 직전 수신 내용:\n  "
-        + "\n  ".join(view.recent_server_lines()[-15:]),
+        f"채널 {event.channel}에서 빠짐. 직전 수신 줄(본문 뺌):\n  "
+        + "\n  ".join(diag_line(x) for x in view.recent_server_lines()[-15:]),
         tag="채널 이탈",
     )
     view.chat_page.remove_channel(event.channel)

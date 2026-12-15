@@ -119,6 +119,18 @@ check(f"열쇠 채널에 다시 들어갈 때 넣었던 열쇠를 쓴다({_sent[
 check("열쇠는 파일이 아니라 세션 메모리에만 있다", _sess.channel_keys == {"#비밀방": "열쇠1"},
       _sess.channel_keys)
 
+# ---------- 1-1-1) 오류 기록에는 받은 줄의 본문을 안 남긴다(R-16) ----------
+from gui import event_router as _router_mod  # noqa: E402
+_d = [_router_mod.diag_line(x) for x in (
+    ":두리!u@h PRIVMSG #일반 :비밀 이야기",
+    ":op!u@h KICK #일반 몽키 :나가",
+    '{"type": "chat", "channel": "#일반", "text": "비밀 이야기"}',
+    '{"type": "chat", "text": "잘린')]
+check("본문 글자는 하나도 안 남는다",
+      not any("비밀" in x or "나가" in x or "잘린" in x for x in _d), _d)
+check("명령·대상은 남는다", _d[0].startswith("PRIVMSG #일반") and _d[1].startswith("KICK #일반")
+      and "type=chat channel=#일반" in _d[2], _d)
+
 # ---------- 1-1-2) IRC 귓속말은 채널 기록(/logs)에 올리지 않는다(F27) ----------
 import irc_protocol as _irc  # noqa: E402
 from chat_core import events as _ev  # noqa: E402
