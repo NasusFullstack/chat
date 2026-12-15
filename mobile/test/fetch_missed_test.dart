@@ -172,6 +172,18 @@ void main() {
     expect(logs.recorded, ['다 같이 듣는 말']);
   });
 
+  // C-E01(12-16): 안 들어간 방 이름으로 온 줄은 그 방 기록으로 올리지 않는다
+  test('안 들어간 방 말은 채널 기록에 안 올린다', () {
+    final state = joined('#pdlab');
+    final logs = RecordingLogs();
+    state.logsForTest = logs;
+    state.handleEvent(const MessageReceived(
+        channel: '#남의방', sender: '두리', text: '안 들어간 방', mine: false));
+    state.handleEvent(const MessageReceived(
+        channel: '#pdlab', sender: '두리', text: '내 방 말', mine: false));
+    expect(logs.recorded, ['내 방 말']);
+  });
+
   test('옛 서버 줄(seen 칸 없음)은 예전처럼 그린다', () {
     final logs = FakeLogs();
     expect(logs.isVouched({'sender': '두리', 'text': 'a'}), isTrue);

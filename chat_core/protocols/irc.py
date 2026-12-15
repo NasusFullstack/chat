@@ -512,15 +512,22 @@ class IrcProtocol(CommonCommands):
             self._handle_avatar_frame(session, sender, text)
             return
         ts = time.time()
-        if target == session.my_id:
-            # 귓속말은 별도 채널이 없으므로 지금 보고 있는 채널에 표시(기존 동작 유지)
+        if not target.startswith(("#", "&", "+", "!")):
+            # 귓속말은 별도 채널이 없으므로 지금 보고 있는 채널에 표시(기존 동작 유지).
+            # **채널 모양이 아닌 대상은 모두 귓속말로 본다**(C-C01, 12-16) - 내 닉네임과 글자
+            # 크기가 다르거나 닉네임이 막 바뀌는 중이면 예전엔 그 이름을 "채널"로 기록해 올렸다.
+            # "@#방"(방장에게만) 같은 대상도 방 전체 말이 아니므로 여기로 온다
             if session.active_channel:
                 session.deliver_message(
                     session.active_channel, f"{sender} (귓속말)", text,
                     mine=False, ts=ts, record_history=False,
                 )
         else:
-            session.deliver_message(target, sender, text, mine=False, ts=ts)
+            # 들어가 있는 채널 이름으로 맞추고(대소문자), **들어가 있는 채널 말만** 기록한다
+            # (C-C26, 12-16) - 안 들어간 방 말이 그 방 하루치 기록으로 올라가지 않게
+            channel = self._names_key(session, target)
+            session.deliver_message(channel, sender, text, mine=False, ts=ts,
+                                    record_history=channel in session.joined_channels)
 
     @staticmethod
     def _handle_battle_notice(session, sender: str, target: str, text: str):

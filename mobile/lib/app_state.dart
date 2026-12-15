@@ -862,7 +862,9 @@ class AppState extends ChangeNotifier {
         // 내가 보낸 것도 올린다(빠지면 남이 받아갈 기록에 구멍이 생긴다)
         // **귓속말은 올리지 않는다**(G01) - 지금 보는 채널에 보일 뿐이라, 올리면 둘만 한
         // 말이 그 채널 하루치 기록으로 남아 채널 사람 누구나 받아 갔다
-        if (kind != 'whisper') {
+        // 들어가 있는 채널 말만 올린다(C-E01, 12-16) - 안 들어간 방 이름으로 온 줄이 그 방
+        // 하루치 기록이 되지 않게
+        if (kind != 'whisper' && channels.contains(channel)) {
           _logs?.record(channel, sender, text,
               DateTime.now().millisecondsSinceEpoch / 1000, mine: mine);
         }

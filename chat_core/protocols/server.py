@@ -191,9 +191,10 @@ class ServerProtocol(CommonCommands):
         sender = msg.get("sender", "?")
         mine = sender == session.my_id
         who = msg.get("to", "") if mine else sender
+        # 지금 보는 채널에 보일 뿐 그 채널 말이 아니다 - 그 채널 기록으로 남기지 않는다(C-C01)
         session.deliver_message(
             channel, f"{who} (귓속말)", msg.get("text", ""),
-            mine=mine, ts=msg.get("ts", time.time()))
+            mine=mine, ts=msg.get("ts", time.time()), record_history=False)
 
     def _on_system(self, session, msg: dict):
         channel = msg.get("channel") or session.active_channel

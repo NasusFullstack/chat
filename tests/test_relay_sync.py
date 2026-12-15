@@ -282,6 +282,7 @@ _got = []
 _ws = _build("irc", "home.pdlab.kr", 6697, transport=lambda p: None, on_event=_got.append,
              history_store=NullHistoryStore())
 _ws.set_identity("몽키")
+_ws.joined_channels.add("#일반")
 _ws.active_channel = "#일반"
 _ws.handle_incoming(_irc.parse_line(":두리!u@h PRIVMSG 몽키 :둘만 아는 말"))
 _ws.handle_incoming(_irc.parse_line(":두리!u@h PRIVMSG #일반 :모두 듣는 말"))
@@ -311,6 +312,21 @@ for _m in _msgs:
     _router._message_received(_fv, _m)
 check("화면에는 둘 다 보이되 /logs 로는 채널 말만 올라간다",
       [r[2] for r in _fv.recorded] == ["모두 듣는 말"], _fv.recorded)
+
+# 남은 틈(C-C01·C-C26, 12-16): 글자 크기가 다른 내 닉네임, 방장에게만 보낸 말, 안 들어간 방
+_got.clear()
+_ws.set_identity("Monkey")
+_ws.joined_channels.add("#pdlab")
+for _line in (":두리!u@h PRIVMSG monkey :대소문자 다른 귓속말",
+              ":두리!u@h PRIVMSG @#일반 :방장에게만",
+              ":두리!u@h PRIVMSG #남의방 :안 들어간 방",
+              ":두리!u@h PRIVMSG #PDLab :표기만 다른 내 방"):
+    _ws.handle_incoming(_irc.parse_line(_line))
+_msgs2 = [(m.channel, m.text, m.record_history) for m in _got
+          if isinstance(m, _ev.MessageReceived)]
+check("대소문자 다른 귓속말·방장 전용·안 들어간 방은 기록 안 함, 표기만 다른 내 방은 내 방으로",
+      _msgs2 == [("#일반", "대소문자 다른 귓속말", False), ("#일반", "방장에게만", False),
+                 ("#남의방", "안 들어간 방", False), ("#pdlab", "표기만 다른 내 방", True)], _msgs2)
 
 # ---------- 1-2) 다 같이 쓰는 이모티콘 ----------
 check(f"이름에서 확장자를 뗀다({_short('웃음.png')})", _short("웃음.png") == "웃음")
