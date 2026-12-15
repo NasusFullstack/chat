@@ -35,6 +35,16 @@ class FakeLogs extends ChatLogApi {
   Future<void> flush() async {}
 }
 
+/// 무엇을 올리려 했는지만 적는 가짜(네트워크 없음).
+class RecordingLogs extends FakeLogs {
+  final List<String> recorded = [];
+
+  @override
+  void record(String channel, String sender, String text, double ts, {bool mine = false}) {
+    recorded.add(text);
+  }
+}
+
 /// 실제 코드가 "언제 이후 것"을 물었는지.
 Future<double> askedSince(AppState state, String channel) async {
   final logs = FakeLogs();
@@ -130,6 +140,19 @@ void main() {
     expect(find('여럿이 본 말').isSystem, isFalse);
     expect(find('본인이 올린 말').isSystem, isFalse);
     expect(find('남의 자리 빌린 말').isSystem, isTrue);
+  });
+
+  // G01(12-15): IRC 귓속말은 지금 보는 채널에 뜨지만 채널 기록으로 올리면 안 된다
+  test('귓속말은 채널 기록에 안 올린다', () {
+    final state = joined('#pdlab');
+    final logs = RecordingLogs();
+    state.logsForTest = logs;
+    state.handleEvent(const MessageReceived(
+        channel: '#pdlab', sender: '두리 (귓속말)', text: '둘만 아는 말',
+        mine: false, kind: 'whisper'));
+    state.handleEvent(const MessageReceived(
+        channel: '#pdlab', sender: '두리', text: '다 같이 듣는 말', mine: false));
+    expect(logs.recorded, ['다 같이 듣는 말']);
   });
 
   test('옛 서버 줄(seen 칸 없음)은 예전처럼 그린다', () {

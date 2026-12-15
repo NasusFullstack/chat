@@ -785,7 +785,7 @@ class AppState extends ChangeNotifier {
       case ChannelJoinFailed(:final text):
         statusText = text;
       case MessageReceived(:final channel, :final sender, :final text, :final mine,
-            :final isMention):
+            :final isMention, :final kind):
         _add(
           channel,
           ChatLine.message(
@@ -801,8 +801,12 @@ class AppState extends ChangeNotifier {
         }
         // 받아본 줄을 중계 서버에 올린다 - 앱을 꺼둔 사람이 나중에 따라잡을 수 있게.
         // 내가 보낸 것도 올린다(빠지면 남이 받아갈 기록에 구멍이 생긴다)
-        _logs?.record(channel, sender, text,
-            DateTime.now().millisecondsSinceEpoch / 1000, mine: mine);
+        // **귓속말은 올리지 않는다**(G01) - 지금 보는 채널에 보일 뿐이라, 올리면 둘만 한
+        // 말이 그 채널 하루치 기록으로 남아 채널 사람 누구나 받아 갔다
+        if (kind != 'whisper') {
+          _logs?.record(channel, sender, text,
+              DateTime.now().millisecondsSinceEpoch / 1000, mine: mine);
+        }
       case SystemNotice(:final channel, :final text):
         final where = channel.isEmpty ? current : channel;
         if (where.isEmpty) {

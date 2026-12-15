@@ -298,6 +298,8 @@ class ChatSession implements ChatPort {
       text: text,
       mine: false,
       isMention: s.myId.isNotEmpty && text.contains('@${s.myId}'),
+      // 귓속말은 지금 보는 채널에 보일 뿐 그 채널 말이 아니다 - 채널 기록에 안 올린다(G01)
+      kind: isWhisper ? 'whisper' : 'chat',
     ));
   }
 
