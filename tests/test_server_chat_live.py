@@ -22,6 +22,11 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
+# **운영 서버에 시험 계정을 만든다.** 사람이 정한 때만(CHUPCHAT_LIVE=1) 돈다
+if os.environ.get("CHUPCHAT_LIVE") != "1":
+    print("건너뜀: 운영 서버 시험은 CHUPCHAT_LIVE=1 일 때만 돈다")
+    sys.exit(0)
+
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, REPO)
 sys.path.insert(0, HERE)

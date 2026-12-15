@@ -72,15 +72,21 @@ link.start_battle()
 check("연결이 없을 때 보내도 안 터진다", True)
 
 # ---------- 2) 서버가 살아있는가 ----------
+# **운영 중계 서버에 방을 연다.** 사람이 정한 때만(CHUPCHAT_LIVE=1) 돈다
 alive = False
-try:
-    with urllib.request.urlopen("https://jsserv.pdlab.kr/battle", timeout=8) as response:
-        alive = response.status == 200
-except (urllib.error.URLError, OSError, TimeoutError):
-    alive = False
+if _os.environ.get("CHUPCHAT_LIVE") == "1":
+    try:
+        with urllib.request.urlopen("https://jsserv.pdlab.kr/battle", timeout=8) as response:
+            alive = response.status == 200
+    except (urllib.error.URLError, OSError, TimeoutError):
+        alive = False
+    if not alive:
+        skipped.append("중계 서버에 닿지 않아 실제 접속 검사를 건너뜀")
+else:
+    skipped.append("운영 중계 서버 접속 검사는 CHUPCHAT_LIVE=1 일 때만 돈다")
 
 if not alive:
-    skipped.append("중계 서버에 닿지 않아 실제 접속 검사를 건너뜀")
+    pass
 else:
     room = bp.new_room()
 

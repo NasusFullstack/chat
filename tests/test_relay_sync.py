@@ -268,15 +268,21 @@ other = [sync2._seq_for("#a", "몽키", "ㅋㅋ", now + 0.3),
 check(f"같은 대화를 본 사람끼리 같은 번호를 매긴다({other})", other == seqs[:2], other)
 
 # ---------- 4) 실제 서버와 주고받기 ----------
+# **운영 서버에 기록·프로필을 남긴다.** 사람이 정한 때만(CHUPCHAT_LIVE=1) 돈다
 alive = False
-try:
-    with urllib.request.urlopen(f"{relay.SERVER}/logs", timeout=8) as response:
-        alive = response.status == 200
-except (urllib.error.URLError, OSError, TimeoutError):
-    alive = False
+if _os.environ.get("CHUPCHAT_LIVE") == "1":
+    try:
+        with urllib.request.urlopen(f"{relay.SERVER}/logs", timeout=8) as response:
+            alive = response.status == 200
+    except (urllib.error.URLError, OSError, TimeoutError):
+        alive = False
+    if not alive:
+        skipped.append("서버에 닿지 않아 실제 왕복 검사를 건너뜀")
+else:
+    skipped.append("운영 서버 왕복 검사는 CHUPCHAT_LIVE=1 일 때만 돈다")
 
 if not alive:
-    skipped.append("서버에 닿지 않아 실제 왕복 검사를 건너뜀")
+    pass
 else:
     stamp = f"{time.time():.3f}"
     host = f"test-{stamp}.invalid"
