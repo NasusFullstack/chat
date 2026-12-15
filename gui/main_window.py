@@ -40,7 +40,7 @@ from gui.emoji_backup import EmojiBackup
 from gui.profile_sync import ProfileSync
 from gui.profile_sync import load_tokens as profile_tokens
 from gui.version_prober import VersionProber
-from updater import POST_UPDATE_FLAG
+from updater import POST_UPDATE_FLAG, UPDATE_FAILED_FLAG
 from gui.helpers import _friendly_connection_error
 from gui.network import ChatClient
 from gui.server_chat_link import ServerChatLink
@@ -432,6 +432,10 @@ class MainWindow(QMainWindow):
         업데이트가 계속 실패하는 환경에서 앱 화면을 한 번도 못 보여줌(실제 사고 이력).
         """
         self.stack.setCurrentWidget(self.startup_page)
+        if UPDATE_FAILED_FLAG in sys.argv:
+            self.startup_page.set_status("업데이트에 실패해 현재 버전으로 시작합니다.")
+            QTimer.singleShot(_SPLASH_MIN_MS, self._go_to_login)
+            return
         if POST_UPDATE_FLAG in sys.argv:
             # 방금 업데이트를 마치고 다시 실행된 참 - 업데이트를 또 확인할 필요가 없고,
             # 사용자는 이미 한참 기다렸으므로 로고도 짧게만 보여주고 바로 로그인으로 감

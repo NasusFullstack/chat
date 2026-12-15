@@ -152,6 +152,13 @@ checks.append(("패키지 최소 크기(20MB) 미만이면 예외 발생",
 
 updater.urllib.request.urlopen = orig_urlopen
 
+# 설치기가 실패하면 "업데이트 완료"가 아니라 실패 표시로 다시 켠다(A24)
+bat = updater.build_installer_batch(r"C:\t\setup.exe", r"C:\t\FriendChat.exe", 1234)
+checks.append(("설치기 종료 코드를 기억한다", 'set "INSTALL_EXIT=%errorlevel%"' in bat))
+checks.append(("성공(0)일 때만 업데이트 완료 표시로 켠다",
+               'if "%INSTALL_EXIT%"=="0"' in bat and updater.UPDATE_FAILED_FLAG in bat
+               and updater.POST_UPDATE_FLAG in bat))
+
 print("\n=== 검증 결과 (updater.py onedir 재설계 단위 테스트) ===")
 all_ok = True
 for name, ok in checks:

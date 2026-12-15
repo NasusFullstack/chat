@@ -76,6 +76,9 @@ def _allowed_download(url: str) -> bool:
 # 뜬 앱이 업데이트 확인(네트워크 왕복, 최대 CHECK_TIMEOUT_SEC초)을 또 할 이유가 없음 -
 # 이게 없으면 "패치 끝났는데 앱이 늦게 뜨는" 체감 대기가 그만큼 길어짐
 POST_UPDATE_FLAG = "--post-update"
+# 설치기가 실패로 끝났을 때(UAC 거절·설치 오류) 다시 켜는 표시. 예전에는 실패해도
+# "업데이트 완료!"를 띄웠다(A24)
+UPDATE_FAILED_FLAG = "--update-failed"
 
 
 def _update_state_path() -> str:
@@ -285,7 +288,8 @@ echo [app closed] %TIME%>> %LOG%
 
 rem Run the installer directly (no "start"): cmd waits for it to finish.
 "{installer_path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-echo [installer done] exit=%errorlevel% %TIME%>> %LOG%
+set "INSTALL_EXIT=%errorlevel%"
+echo [installer done] exit=%INSTALL_EXIT% %TIME%>> %LOG%
 
 rem Settle time: the installer can return before file locks are released.
 ping -n 4 127.0.0.1 >nul
@@ -305,7 +309,11 @@ goto launched
 
 :doLaunch
 echo [launching] {current_exe}>> %LOG%
-start "" "{current_exe}" {POST_UPDATE_FLAG}
+if "%INSTALL_EXIT%"=="0" (
+    start "" "{current_exe}" {POST_UPDATE_FLAG}
+) else (
+    start "" "{current_exe}" {UPDATE_FAILED_FLAG}
+)
 echo [launched] errorlevel=%errorlevel% %TIME%>> %LOG%
 
 :launched
