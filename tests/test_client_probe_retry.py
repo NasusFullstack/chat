@@ -100,6 +100,7 @@ try:
     ctl.probe(old, "h2", "#c")
     old.members["#c"] = ["me", "x", "y", "z", "w"]
     ctl.probe(old, "h2", "#c")
+    check("reset 전에 예약이 있다", len(woken) == 1, len(woken))
     before = old.channel_asks
     ctl.reset()
     ctl._channel_probed["#c"] = 0

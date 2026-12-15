@@ -161,7 +161,9 @@ class _PatchingLoader(importlib.abc.Loader):
         try:
             self._patch(module)
         except Exception as error:  # noqa: BLE001
-            _note("guard-error", repr(error))
+            # 울타리를 못 세운 채 시험을 계속하면 운영으로 샌다 - 멈춘다(H-A02, 12-16)
+            _note("guard-error", type(error).__name__)
+            raise SystemExit("Qt 시험 울타리 초기화 실패") from error
 
 
 class _GuardFinder(importlib.abc.MetaPathFinder):

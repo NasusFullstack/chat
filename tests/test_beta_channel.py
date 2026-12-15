@@ -89,13 +89,20 @@ if yaml is not None:
           == {"publish"}, {k: v.get("permissions") for k, v in _jobs.items()})
     check("게시는 만들기 둘(android·build-windows)이 끝난 뒤",
           sorted(_jobs.get("publish", {}).get("needs", [])) == ["android", "build-windows"])
-    check("게시는 태그로 돌 때만(시험 실행에서는 건너뜀)",
-          "github.ref_type == 'tag'" in str(_jobs.get("publish", {}).get("if", "")))
+    # 태그 push 일 때만. workflow_dispatch 로 **태그를 골라** 돌려도 ref_type 은 tag 라서,
+    # event_name 조건이 빠지면 시험 실행이 릴리스를 올린다(H-A17, 12-16)
+    _publish_if = str(_jobs.get("publish", {}).get("if", ""))
+    check("게시는 태그 push 로 돌 때만(시험 실행에서는 건너뜀)",
+          "github.ref_type == 'tag'" in _publish_if
+          and "github.event_name == 'push'" in _publish_if, _publish_if)
     check("게시 작업은 빌드 도구를 돌리지 않는다(받아서 올리기만)",
           not any("pip install" in str(step.get("run", "")) or "flutter" in str(step.get("run", ""))
                   for step in _jobs.get("publish", {}).get("steps", [])))
     check("태그 없이 시험해 볼 수 있다(workflow_dispatch)",
           "workflow_dispatch" in (_flow.get(True) or _flow.get("on") or {}))
+else:
+    # 조용히 넘어가면 구조 검사가 빠진 줄 모른다 - 결과에 드러낸다(H-A17, 12-16)
+    print("[건너뜀] PyYAML 이 없어 release.yml 구조 검사(권한·게시 조건)를 건너뜀 - pip install pyyaml")
 check("APK 서명 지문을 저장소 변수와 맞춰 본다(A-015 7번)",
       "vars.ANDROID_CERT_SHA256" in stable and "::warning::" in stable)
 

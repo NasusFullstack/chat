@@ -152,11 +152,15 @@ check(f"주소가 입력줄에 들어간다({text})", "/files/" in text, text)
 check("쓰던 글이 안 날아간다", text.startswith("이거 봐"), text)
 
 # 실패하면 채팅에 이유가 남는다
+_notices = []
+_append = chat.append_system
+chat.append_system = lambda ch, text: _notices.append((ch, text))
 chat._uploading_channel = "#room"
 chat._on_upload_done("", "파일이 너무 큽니다")
 for _ in range(4):
     app.processEvents()
-check("실패하면 이유를 채팅에 남긴다(조용히 넘어가지 않는다)", True)
+chat.append_system = _append
+check("실패하면 이유를 채팅에 남긴다", ("#room", "올리지 못했습니다: 파일이 너무 큽니다") in _notices, _notices)
 
 # 올리는 사이 다른 방으로 옮기면 지금 방 입력줄에 넣지 않는다(F03·B21 - 엉뚱한 방으로 나감)
 chat.add_channel("#other")
@@ -208,15 +212,18 @@ check("로그아웃하면 쓰던 글이 남지 않는다", chat.message_input.te
       (chat.message_input.text(), chat._drafts))
 
 # ---------- 4) 실제 서버에 올려본다 ----------
+# **운영 서버에 시험 파일을 남긴다.** 사람이 정한 때만(CHUPCHAT_LIVE=1) 돈다(H-A01, 12-16).
+# 예전에는 이 파일을 run_all 없이 혼자 돌리면 울타리 없이 운영 /files 에 올라갔다
 alive = False
-try:
-    with urllib.request.urlopen(f"{SERVER}/files", timeout=8) as response:
-        alive = response.status == 200
-except (urllib.error.URLError, OSError, TimeoutError):
-    alive = False
+if _os.environ.get("CHUPCHAT_LIVE") == "1":
+    try:
+        with urllib.request.urlopen(f"{SERVER}/files", timeout=8) as response:
+            alive = response.status == 200
+    except (urllib.error.URLError, OSError, TimeoutError):
+        alive = False
 
 if not alive:
-    skipped.append("서버에 닿지 않아 실제 올리기 검사를 건너뜀")
+    skipped.append("실제 올리기 검사는 CHUPCHAT_LIVE=1 이고 서버에 닿을 때만 돈다")
 else:
     real = Uploader()
     limits = {}

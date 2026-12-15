@@ -13,6 +13,10 @@ jsserv·IRC(*.pdlab.kr)로 나가려 하면 막고, 누가 그랬는지 끝에 �
 
     CHUPCHAT_LIVE=1 python tests/run_all.py live
 
+환경값과 `live` 인자 **둘 다** 있어야 울타리를 걷는다(H-A02, 12-16). 예전에 켜 둔
+CHUPCHAT_LIVE=1 이 셸에 남아 있어도 보통 실행은 울타리를 씌우고, 시험에는 그 값을 넘기지
+않는다. 울타리를 세우다 실패하면(Qt 를 못 고침) 그 시험은 돌지 않고 멈춘다.
+
 ## 진짜 자료를 지우지 않는다
 예전에는 시험 사이에 저장소 폴더의 server_data.json·history.json 을 지웠다. 소스로 앱을
 돌리는 사람에게는 그게 진짜 계정·대화다. 이제 시험 서버 자료는 임시 폴더에만 쓴다.
@@ -32,8 +36,8 @@ PY = sys.executable
 DAEMONS = {"test_irc_daemon.py", "test_irc_ssl_daemon.py"}
 # 서버 포트 규약 - 테스트들이 이 값을 전제로 함
 PLAIN_PORT, SSL_PORT, IRC_PORT = "17667", "17697", "16700"
-# 운영 서버에 붙는 시험을 돌릴 것인가(사람이 정한 때만)
-LIVE = os.environ.get("CHUPCHAT_LIVE") == "1"
+# 운영 서버에 붙는 시험을 돌릴 것인가(사람이 정한 때만 - 환경값과 `live` 인자 둘 다)
+LIVE = os.environ.get("CHUPCHAT_LIVE") == "1" and sys.argv[1:] == ["live"]
 GUARD_DIR = os.path.join(HERE, "offline_guard")
 # 앱 설정/기록은 테스트 전용 폴더에 쓰게 한다(app_paths.CHUPCHAT_DATA_DIR).
 # 예전에는 저장소 폴더의 진짜 설정 파일을 함께 써서, 앞 테스트가 남긴 로그인 정보를
@@ -106,6 +110,7 @@ def main():
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8",
                CHUPCHAT_DATA_DIR=DATA_DIR, CHUPCHAT_OPEN_ALL="1")
     if not LIVE:
+        env.pop("CHUPCHAT_LIVE", None)
         # 울타리: 운영(*.pdlab.kr)으로 나가는 길을 막고 기록한다
         env["PYTHONPATH"] = os.pathsep.join(
             p for p in (GUARD_DIR, os.environ.get("PYTHONPATH", "")) if p)

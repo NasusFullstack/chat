@@ -9,6 +9,10 @@ import os
 import sys
 
 sys.path.insert(0, _REPO)
+# 혼자 돌려도 사람이 쓰는 업데이트 시도 기록을 지우지 않게 - 시험 전용 폴더(H-A13, 12-16)
+import tempfile
+_test_data = tempfile.TemporaryDirectory()
+os.environ["CHUPCHAT_DATA_DIR"] = _test_data.name
 import updater
 from version import APP_VERSION
 
