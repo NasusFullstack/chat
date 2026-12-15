@@ -43,6 +43,7 @@ class _SignupPageState extends State<SignupPage> {
   }
 
   Future<void> _make() async {
+    if (_busy) return; // Enter 를 연타해도 가입은 한 번만(G-15)
     final id = _id.text.trim();
     final problem = accountProblem(id, _password.text);
     if (problem.isNotEmpty) {

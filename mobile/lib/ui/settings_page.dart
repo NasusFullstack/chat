@@ -62,6 +62,9 @@ class _SettingsPageState extends State<SettingsPage> {
               SwitchListTile(
                 value: _last.auto,
                 onChanged: (on) async {
+                  // 실행 중인 값도 같이 바꾼다. 저장소만 바꾸면 다음 접속 성공 때 예전
+                  // 값(켜짐)이 다시 적혀서, 끈 자동 로그인이 되살아났다(G-07)
+                  widget.state.autoLogin = on;
                   setState(() => _last = _last.copyWith(auto: on));
                   await saveAutoLogin(on, _kind);
                 },

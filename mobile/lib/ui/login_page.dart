@@ -149,6 +149,9 @@ class _LoginPageState extends State<LoginPage>
   }
 
   Future<void> _connect() async {
+    // 붙는 중에 Enter·버튼이 또 들어오면 접속이 겹친다(G-15). 지난 설정을 다 읽기 전에도
+    // 받지 않는다 - 읽기가 끝나면 칸을 덮어쓰고 자동 접속까지 할 수 있다
+    if (_busy || !_ready) return;
     final nick = _nick.text.trim();
     // 서버가 거절할 것을 **보내기 전에** 막는다. IRC 는 그냥 보내면 서버가 432 로
     // 막고, 앱은 그걸 "사용 중"으로 보고 _ 를 붙여 다시 시도하다 조용히 포기한다.
@@ -403,7 +406,7 @@ class _LoginPageState extends State<LoginPage>
                         ),
                       const SizedBox(height: 10),
                       FilledButton(
-                        onPressed: _busy ? null : _connect,
+                        onPressed: _busy || !_ready ? null : _connect,
                         child: _busy
                             ? const SizedBox(
                                 height: 18,

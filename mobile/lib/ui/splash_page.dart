@@ -55,8 +55,9 @@ class _SplashPageState extends State<SplashPage> {
     final shown = Future<void>.delayed(minimumShow);
 
     // 한계 시간을 넘으면 확인을 포기하고 들어간다 - 여기서 갇히면 안 된다
-    final found =
-        await _lookForUpdate().timeout(bootCeiling, onTimeout: () => null);
+    final found = await _lookForUpdate()
+        .timeout(bootCeiling, onTimeout: () => null)
+        .onError<Object>((_, _) => null);
 
     await shown;
     if (!mounted) return;

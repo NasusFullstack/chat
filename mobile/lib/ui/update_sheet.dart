@@ -17,7 +17,9 @@ Future<void> showUpdate(BuildContext context, Available found) {
     context: context,
     isDismissible: false,
     enableDrag: false,
-    showDragHandle: true,
+    showDragHandle: false,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => _UpdateSheet(found: found),
   );
 }
@@ -86,8 +88,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
     final percent = _total > 0 ? (_got * 100 ~/ _total) : 0;
     final notes = widget.found.notes.trim();
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,13 +98,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 10),
             if (notes.isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 180),
-                child: SingleChildScrollView(
-                  child: Text(notes,
-                      style: Theme.of(context).textTheme.bodySmall),
-                ),
-              ),
+              Text(notes, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
             if (_busy) ...[
               // 받는 중 - 몇 %인지와 몇 MB인지 둘 다 보여준다. %만 있으면 큰 파일에서
@@ -130,13 +126,14 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                     style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 const SizedBox(height: 10),
               ],
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('나중에'),
                   ),
-                  const Spacer(),
                   FilledButton(
                     onPressed: _start,
                     child: Text(_problem.isEmpty ? '받아서 설치' : '다시 시도'),

@@ -62,8 +62,20 @@ class FileCard extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: () => launchUrl(Uri.parse(url),
-                mode: LaunchMode.externalApplication),
+            onPressed: () async {
+              try {
+                if (await launchUrl(Uri.parse(url),
+                    mode: LaunchMode.externalApplication)) {
+                  return;
+                }
+              } on Object {
+                // 아래에서 실행 실패와 같은 안내를 보여 준다.
+              }
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('파일을 열 수 없습니다. 브라우저 설정을 확인해 주세요.'),
+              ));
+            },
             child: const Text('받기'),
           ),
         ],
