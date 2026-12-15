@@ -120,19 +120,24 @@ jobs:
         run: |
           set -eu
           APK=mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner
-          GOT=$("$SIGNER" verify --print-certs "$APK" \
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)/apksigner
+          GOT=$( ("$SIGNER" verify --print-certs "$APK" 2>/dev/null || true) \
             | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 \
             | tr -d ' :' | tr 'A-F' 'a-f')
-          echo "APK 서명 지문(SHA-256): $GOT"
+          echo "APK 서명 지문(SHA-256): ${GOT:-(읽지 못함)}"
+          WANT=$(printf '%s' "$WANT" | tr -d ' :' | tr 'A-F' 'a-f')
+          if [ -z "$WANT" ]; then
+            # 변수를 등록하기 전에는 무엇이 와도 릴리스를 막지 않는다(A-015 7번)
+            if [ "${#GOT}" -ne 64 ]; then
+              echo "::warning::APK 서명 지문을 읽지 못했습니다. 변수 ANDROID_CERT_SHA256 도 없어 대조 없이 넘어갑니다."
+            else
+              echo "::warning::저장소 변수 ANDROID_CERT_SHA256 이 없어 서명 지문을 대조하지 않았습니다. 위 지문이 지금 친구들 폰에 깔린 APK 의 지문과 같은지 확인한 뒤 등록하세요."
+            fi
+            exit 0
+          fi
           if [ "${#GOT}" -ne 64 ]; then
             echo "::error::APK 서명 지문을 읽지 못했습니다"
             exit 1
-          fi
-          WANT=$(printf '%s' "$WANT" | tr -d ' :' | tr 'A-F' 'a-f')
-          if [ -z "$WANT" ]; then
-            echo "::warning::저장소 변수 ANDROID_CERT_SHA256 이 없어 서명 지문을 대조하지 않았습니다. 위 지문이 지금 친구들 폰에 깔린 APK 의 지문과 같은지 확인한 뒤 등록하세요."
-            exit 0
           fi
           if [ "$GOT" != "$WANT" ]; then
             echo "::error::서명 지문이 등록한 값과 다릅니다(등록 $WANT). 이대로 내보내면 친구들 폰에서 업데이트가 안 깔립니다."
