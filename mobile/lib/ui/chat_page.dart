@@ -34,7 +34,9 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   // 입력 중인 글과 스크롤 위치는 **화면 바깥**에 둔다. 폴드를 펴면서 레이아웃이
   // 1칸 <-> 2칸으로 갈아끼워질 때 쓰던 글이 날아가지 않게
-  final _input = TextEditingController();
+  final _drafts = <String, TextEditingController>{};
+  TextEditingController get _input => _drafts.putIfAbsent(
+      widget.state.current, () => TextEditingController());
   final _scroll = ScrollController();
 
   @override
@@ -46,7 +48,9 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void dispose() {
     widget.state.removeListener(_onChanged);
-    _input.dispose();
+    for (final draft in _drafts.values) {
+      draft.dispose();
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -116,11 +120,19 @@ class _ChatPageState extends State<ChatPage> {
           .showSnackBar(const SnackBar(content: Text(uploadBlockedText)));
       return;
     }
+    final channel = widget.state.current;
+    final draft = _input;
     final picker = ImagePicker();
     // 사진은 갤러리에서, 그 밖의 파일은 아직 사진 고르기로만 받는다(파일 고르기는
     // 기기마다 권한이 달라 따로 붙여야 한다)
     final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked == null) return;
+    if (!mounted || picked == null) return;
+    if (widget.state.current != channel || !widget.state.canUploadHere) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('채널이 바뀌어 사진을 올리지 않았습니다.')),
+      );
+      return;
+    }
     final result = await widget.state.upload(File(picked.path),
         kind: photo ? 'file' : 'file');
     if (!mounted) return;
@@ -130,23 +142,24 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
     // 바로 보내지 않고 입력줄에 넣는다 - 한마디 덧붙이거나 지울 수 있어야 한다
-    final now = _input.text;
-    _input.text = now.isEmpty ? result.url : '$now ${result.url}';
-    _input.selection = TextSelection.collapsed(offset: _input.text.length);
+    final now = draft.text;
+    draft.text = now.isEmpty ? result.url : '$now ${result.url}';
+    draft.selection = TextSelection.collapsed(offset: draft.text.length);
   }
 
   Future<void> _showEmoji() async {
+    final draft = _input;
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (_) => _EmojiSheet(state: widget.state),
     );
-    if (picked == null || picked.isEmpty) return;
+    if (!mounted || picked == null || picked.isEmpty) return;
     // 입력줄에 넣고 보낼 때 그대로 나간다. 보이는 건 주소지만 받는 쪽은 그림으로 본다
-    final now = _input.text;
+    final now = draft.text;
     final mark = formatEmoji(picked);
-    _input.text = now.isEmpty ? mark : '$now $mark';
-    _input.selection = TextSelection.collapsed(offset: _input.text.length);
+    draft.text = now.isEmpty ? mark : '$now $mark';
+    draft.selection = TextSelection.collapsed(offset: draft.text.length);
   }
 
   /// 들어갈 방을 고른다. 서버가 목록을 줄 수 있으면 **보고 고르고**, 아니면 이름을
@@ -443,6 +456,7 @@ class _Line extends StatelessWidget {
               children: [
                 if (body.isNotEmpty)
                   RichText(
+                    textScaler: MediaQuery.textScalerOf(context),
                     text: TextSpan(
                       style: DefaultTextStyle.of(context).style,
                       children: [
@@ -481,7 +495,7 @@ class _Line extends StatelessWidget {
                         color: line.mine ? scheme.primary : scheme.tertiary,
                       )),
                 if (fileUrl.isNotEmpty)
-                  _Attachment(url: fileUrl, state: state),
+                  _Attachment(key: ValueKey(fileUrl), url: fileUrl, state: state),
               ],
             ),
           ),
@@ -626,7 +640,7 @@ class _Face extends StatelessWidget {
 /// 그림인지는 **내용으로** 정한다(서버가 올릴 때 보고 알려준다). 이름이 .dat 여도
 /// 사진이면 사진으로 보여줘야 한다.
 class _Attachment extends StatefulWidget {
-  const _Attachment({required this.url, required this.state});
+  const _Attachment({super.key, required this.url, required this.state});
 
   final String url;
   final AppState state;
@@ -637,7 +651,7 @@ class _Attachment extends StatefulWidget {
 
 class _AttachmentState extends State<_Attachment> {
   Map<String, dynamic>? _info;
-  bool _asked = false;
+  bool _loading = true;
 
   @override
   void initState() {
@@ -646,20 +660,22 @@ class _AttachmentState extends State<_Attachment> {
   }
 
   Future<void> _load() async {
-    if (_asked) return;
-    _asked = true;
-    final id = relay.fileIdFrom(widget.url);
-    final info = await widget.state.files.meta(id);
-    if (!mounted) return;
-    setState(() => _info = info);
+    try {
+      final id = relay.fileIdFrom(widget.url);
+      _info = await widget.state.files.meta(id);
+    } on Object {
+      _info = null;
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final info = _info;
-    // 아직 모르거나 이미 사라진 파일이면 아무것도 안 그린다 - 그러면 주소 글자가
-    // 그대로 남는데, 그게 '없는 파일 카드'를 그리는 것보다 낫다
-    if (info == null) return const SizedBox.shrink();
+    if (_loading) return const Text('첨부파일 확인 중…');
+    if (info == null) {
+      return SelectableText('파일 정보를 확인할 수 없습니다.\n${widget.url}');
+    }
     if (info['image'] == true) {
       return Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -667,7 +683,10 @@ class _AttachmentState extends State<_Attachment> {
           borderRadius: BorderRadius.circular(8),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
-            child: Image.network(widget.url, fit: BoxFit.contain),
+            child: Image.network(widget.url, fit: BoxFit.contain,
+                semanticLabel: '첨부 사진',
+                errorBuilder: (_, _, _) =>
+                    SelectableText('사진을 열 수 없습니다.\n${widget.url}')),
           ),
         ),
       );
