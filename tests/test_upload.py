@@ -180,6 +180,24 @@ chat._uploading_channel = "#gone"
 chat._on_upload_done(f"{SERVER}/files/aabbccddeeff00112233445566/c.png", "c.png 올렸습니다.")
 check("나온 방의 결과는 어디에도 안 붙인다", chat.message_input.line.text() == "",
       chat.message_input.line.text())
+# H-A07(12-16): 올리는 중에 나갔다가 같은 이름 방에 다시 들어와도 그 결과는 새 방에 안 붙인다
+chat.add_channel("#again")
+chat._uploading_channel = "#again"
+chat.remove_channel("#again")
+chat.add_channel("#again")
+chat.set_active_channel("#again")
+for _ in range(4):
+    app.processEvents()
+chat._on_upload_done(f"{SERVER}/files/aabbccddeeff00112233445566/d.png", "d.png 올렸습니다.")
+for _ in range(4):
+    app.processEvents()
+check("나갔다 다시 연 같은 이름 방에 옛 결과를 안 붙인다",
+      chat.active_channel() == "#again" and chat.message_input.line.text() == "",
+      chat.message_input.line.text())
+chat.remove_channel("#again")
+chat.set_active_channel("#other")
+for _ in range(4):
+    app.processEvents()
 # 줄 선 것은 고른 방에 묶인다 - 그 방에서 나오면 버린다
 chat._upload_queue = [("#gone", "x.bin"), ("#other", "y.bin")]
 _begun = []

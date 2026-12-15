@@ -213,6 +213,7 @@ class ChatPage(QWidget):
         # 파일 올리기 담당(처음 누를 때 만든다 - 안 쓰면 아무것도 안 만들어진다)
         self._uploader = None
         self._uploading_channel = ""
+        self._upload_discard = False
         self._upload_queue: list[tuple[str, str]] = []   # (고른 방, 파일 경로)
         # 이 방에서 올려도 되나 - **창이 알려준다**(set_upload_check). 화면은 지금 무슨
         # 서버·프로토콜인지 모르고, 몰라야 한다. 알려주기 전에는 막지 않는다
@@ -332,6 +333,7 @@ class ChatPage(QWidget):
         import os
 
         self._ensure_uploader()
+        self._upload_discard = False
         self._uploading_channel = channel
         self.upload_bar.start(os.path.basename(path))
         self._uploader.upload(path)
@@ -353,8 +355,9 @@ class ChatPage(QWidget):
             title, filters = "파일 고르기", "모든 파일 (*.*)"
         # 여러 개를 한 번에 고를 수 있게 한다 - 사진은 보통 여러 장을 같이 보낸다
         channel = self.active_channel()
+        selected_view = self._log_views.get(channel)
         paths, _chosen = QFileDialog.getOpenFileNames(self, title, "", filters)
-        if not paths or channel not in self._log_views:
+        if not paths or selected_view is None or self._log_views.get(channel) is not selected_view:
             return              # 고르는 사이 그 방에서 나왔다
         self._upload_queue.extend((channel, path) for path in paths)
         self._start_next_upload()
@@ -368,7 +371,8 @@ class ChatPage(QWidget):
 
         self.upload_bar.stop()
         channel, self._uploading_channel = self._uploading_channel, ""
-        if channel not in self._log_views:
+        if self._upload_discard or channel not in self._log_views:
+            self._upload_discard = False
             # 올리는 사이 그 방에서 나왔거나 로그아웃했다. 결과를 **다른 방 입력줄에
             # 붙이면 엉뚱한 방으로 나간다**(F03·B21) - 버린다
             self._start_next_upload()
@@ -509,6 +513,10 @@ class ChatPage(QWidget):
         view = self._log_views.pop(channel, None)
         if view is None:
             return
+        if self._uploading_channel == channel:
+            # 올리는 중에 나갔다. 끝나기 전에 같은 이름 방에 다시 들어와도 그 결과는 버린다
+            # - 다시 연 방은 다른 방이다(H-A07, 12-16)
+            self._upload_discard = True
         # 그 방에 올리려고 줄 세운 것도 버린다(올리는 중인 것은 끝나면 버려진다)
         self._upload_queue = [job for job in self._upload_queue if job[0] != channel]
         self.member_panel.forget_channel(channel)
