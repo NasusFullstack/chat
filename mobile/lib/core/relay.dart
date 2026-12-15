@@ -80,4 +80,14 @@ String fileIdFrom(String url) {
   return id;
 }
 
+/// **저절로** 불러와도 되는 주소인가 - 우리 중계 서버에 올린 파일만(A-015 3번, PC 와 같은 규칙).
+///
+/// 남이 적은 바깥 주소를 저절로 받으면 그 주소 주인 서버에 내 IP 가 찍힌다. 그래서 바깥
+/// 주소 이모티콘은 사람이 눌렀을 때만 받는다.
+bool autoLoadAllowed(String url) {
+  if (fileIdFrom(url).isEmpty) return false;
+  final path = url.split('?').first.split('#').first;
+  return !path.contains('..') && !path.contains('\\') && !path.contains('@');
+}
+
 String metaUrl(String fileId) => '$server/files/$fileId/meta';

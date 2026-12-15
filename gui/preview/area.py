@@ -3,10 +3,13 @@
 이미지 직링크면 바로 그림을, 그 외 링크면 <head>의 og 태그를 읽어 카드를 만든다.
 어느 단계에서 실패하든 조용히 포기하고 평소의 하이퍼링크만 남긴다 - 미리보기는 덤이라
 실패했다고 오류 문구를 채팅에 남기면 오히려 지저분해진다.
+
+**바깥 주소는 저절로 받지 않는다**(A-015 3번). 받으면 그 주소 주인에게 방 사람 전부의 IP 가
+찍힌다. 우리 중계 서버 파일만 바로 받고, 바깥 주소는 「미리보기 불러오기」를 눌렀을 때 받는다.
 """
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 import link_meta
 from gui.components import relayout
@@ -16,6 +19,19 @@ import relay
 from gui.preview import file_card
 from gui.preview.image_preview import ImagePreview, is_image_url
 from gui.preview.link_card import CARD_MAX_WIDTH, LinkCard
+
+
+# 바깥 주소 미리보기를 누를 때만 받는 단추(A-015 3번). 시험이 이름으로 찾아 누른다
+EXTERNAL_BUTTON_NAME = "externalLoadButton"
+EXTERNAL_PREVIEW_TEXT = "미리보기 불러오기"
+EXTERNAL_PREVIEW_TIP = ("바깥 사이트에서 미리보기를 받아 옵니다.\n"
+                        "받으면 그 사이트에 내 IP 주소가 남습니다.")
+# 메시지마다 붙으므로 눈에 덜 띄게(테두리만). 글자색은 테마를 따른다
+EXTERNAL_BUTTON_STYLE = (
+    f"QPushButton#{EXTERNAL_BUTTON_NAME} {{ background: transparent; "
+    "border: 1px solid rgba(128, 128, 128, 0.45); border-radius: 6px; "
+    "padding: 2px 10px; font-size: 9pt; }"
+    f"QPushButton#{EXTERNAL_BUTTON_NAME}:hover {{ border-color: rgba(128, 128, 128, 0.9); }}")
 
 
 class _PreviewLayout(QVBoxLayout):
@@ -81,6 +97,37 @@ class LinkPreviewArea(QWidget):
         # Fixed면 폭을 반영 못 한 높이(한 줄 기준)로 굳어 카드가 눌린다
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
 
+        self._load_button = None
+        if fetcher is None:
+            return
+        own = [url for url in urls if relay.auto_load_allowed(url)]
+        # 사설망 주소 등 어차피 받지 않을 것은 단추도 안 띄운다(눌러도 아무 일이 없으면 고장 같다)
+        outside = [url for url in urls if not relay.auto_load_allowed(url)
+                   and link_meta.is_safe_public_url(url)]
+        self._start(own)
+        if outside:
+            # 바깥 주소는 누를 때만(A-015 3번). 단추 하나로 그 메시지의 바깥 링크를 다 받는다
+            button = QPushButton(EXTERNAL_PREVIEW_TEXT, self)
+            button.setObjectName(EXTERNAL_BUTTON_NAME)
+            button.setToolTip(EXTERNAL_PREVIEW_TIP)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(EXTERNAL_BUTTON_STYLE)
+            button.clicked.connect(lambda: self.load_outside(outside))
+            self._layout.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
+            self._load_button = button
+
+    def load_outside(self, urls):
+        """사람이 눌렀다 - 이제 바깥 주소를 받는다."""
+        button, self._load_button = self._load_button, None
+        if button is not None:
+            self._layout.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+            relayout.size_changed(self)
+        self._start(urls)
+
+    def _start(self, urls):
+        fetcher = self._fetcher
         if fetcher is None:
             return
         for url in urls:

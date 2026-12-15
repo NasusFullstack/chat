@@ -85,6 +85,10 @@ pump(0.1)
 for _ in range(4):
     view.append_message("Mong", emoji, False, time.time(), QPixmap(28, 28))
     pump(0.03)
+# 바깥 주소 이모티콘은 눌러야 받는다(A-015 3번) - 누른 뒤 늦게 도착하는 경로까지 태운다
+from PySide6.QtWidgets import QPushButton  # noqa: E402
+for _button in view.findChildren(QPushButton, "externalLoadButton"):
+    _button.click()
 pump(1.2)
 
 content = view.widget()
@@ -160,6 +164,9 @@ for i in range(6):
                         False, time.time(), preview=False)
     chat.append_message("#room", "Gil", emoji, False, time.time())
     chat.append_message("#room", "Gil", "https://example.com/pic%%d.png" %% i, False, time.time())
+from PySide6.QtWidgets import QPushButton
+for b in chat.findChildren(QPushButton, "externalLoadButton"):
+    b.click()      # 바깥 주소는 눌러야 받는다(A-015 3번)
 pump(2.0)
 bar = chat.channel_sidebar
 bar.set_collapsed(False); pump(0.4)

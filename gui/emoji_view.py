@@ -11,13 +11,20 @@
 (CLAUDE.md의 "채팅 목록 안쪽 위젯 높이" 항목과 같은 뿌리의 사고).
 """
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QLayout, QSizePolicy, QWidget
+from PySide6.QtWidgets import QLayout, QPushButton, QSizePolicy, QWidget
 
+import link_meta
+import relay
 from gui.components import relayout
 from gui.link_preview import ImagePreview
+from gui.preview.area import EXTERNAL_BUTTON_NAME, EXTERNAL_BUTTON_STYLE
 
 EMOJI_PX = 192         # 채팅에 보이는 이모티콘 한 변의 최대 크기
 EMOJI_GAP = 4
+# 바깥 주소 이모티콘은 누를 때만 받는다(A-015 3번) - 받으면 그 주소 주인에게 내 IP 가 남는다
+EXTERNAL_EMOJI_TEXT = "외부 이모티콘 {count}개 · 눌러서 보기"
+EXTERNAL_EMOJI_TIP = ("우리 중계 서버가 아닌 곳에 있는 그림입니다.\n"
+                      "보면 그 사이트에 내 IP 주소가 남습니다.")
 
 
 class _FlowLayout(QLayout):
@@ -130,14 +137,49 @@ class EmojiRow(QWidget):
         # 이 칸이 쓸 수 있는 폭. 메시지 줄이 알려준다(안 알려주면 자기 폭을 씀)
         self._wrap_width = 0
         self._previews = []
+        self._fetcher = fetcher
+        self._all_urls = list(urls)
+        self._load_button = None
+        if fetcher is None:
+            # 받을 길이 없으면(시험·오프라인) 예전처럼 자리만 잡아 둔다
+            self._add_previews(urls)
+            return
+        # 우리 중계 서버 파일만 바로 받는다. 바깥 주소는 단추 하나로 모아 두고 누르면 받는다
+        own = [url for url in urls if relay.auto_load_allowed(url)]
+        outside = [url for url in urls if not relay.auto_load_allowed(url)
+                   and link_meta.is_safe_public_url(url)]
+        self._add_previews(own)
+        if outside:
+            button = QPushButton(EXTERNAL_EMOJI_TEXT.format(count=len(outside)), self)
+            button.setObjectName(EXTERNAL_BUTTON_NAME)
+            button.setToolTip(EXTERNAL_EMOJI_TIP)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(EXTERNAL_BUTTON_STYLE)
+            button.clicked.connect(lambda: self.load_outside(outside))
+            self._layout.addWidget(button)
+            self._load_button = button
+
+    def _add_previews(self, urls):
         for url in urls:
             preview = ImagePreview(url, self)
             preview.set_max_width(EMOJI_PX)
             preview.setFixedSize(EMOJI_PX, EMOJI_PX)  # 도착 전에도 자리를 잡아둠
             self._layout.addWidget(preview)
+            preview.show()
             self._previews.append(preview)
-            if fetcher is not None:
-                fetcher.fetch(url, lambda data, p=preview: self._on_image(p, data))
+            if self._fetcher is not None:
+                self._fetcher.fetch(url, lambda data, p=preview: self._on_image(p, data))
+
+    def load_outside(self, urls):
+        """사람이 눌렀다 - 이제 바깥 주소 이모티콘을 받는다."""
+        button, self._load_button = self._load_button, None
+        if button is not None:
+            self._layout.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+        self._add_previews(urls)
+        self._apply_height()
+        relayout.size_changed(self)
 
     def set_wrap_width(self, width: int):
         """이 칸이 쓸 수 있는 폭 - 이 폭에서 몇 줄이 되는지 정해 높이를 고정한다."""
@@ -167,4 +209,5 @@ class EmojiRow(QWidget):
         relayout.size_changed(self)
 
     def urls(self):
-        return [p.url for p in self._previews]
+        """이 칸에 든 이모티콘 주소 전부(아직 안 받은 바깥 주소도)."""
+        return list(self._all_urls)

@@ -145,6 +145,10 @@ def make_png(width=200, height=140) -> bytes:
 
 
 png_bytes = make_png()
+# 바깥 주소 이모티콘은 눌러야 받는다(A-015 3번) - 누른 뒤의 도착 경로를 본다
+from PySide6.QtWidgets import QPushButton  # noqa: E402
+for _button in row.findChildren(QPushButton, "externalLoadButton"):
+    _button.click()
 for preview in row._previews:
     row._on_image(preview, png_bytes)
 checks.append(("그림이 실제로 로딩됨(가짜 데이터가 아님)",

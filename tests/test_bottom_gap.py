@@ -101,6 +101,10 @@ def build(message_text, rows, width=700):
     for _ in range(rows):
         view.append_message("Mong", message_text, False, time.time(), QPixmap(28, 28))
         pump(0.03)
+    # 바깥 주소는 눌러야 받는다(A-015 3번). 누른 뒤 늦게 도착하는 경로까지 본다
+    from PySide6.QtWidgets import QPushButton
+    for button in view.findChildren(QPushButton, "externalLoadButton"):
+        button.click()
     pump(1.2)                       # 그림들이 다 도착할 시간
     return view
 

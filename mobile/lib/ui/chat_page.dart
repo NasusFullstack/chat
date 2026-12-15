@@ -473,7 +473,7 @@ class _Line extends StatelessWidget {
                           if (part.isEmoji)
                             WidgetSpan(
                               alignment: PlaceholderAlignment.middle,
-                              child: _Emoji(url: part.value),
+                              child: EmojiInline(url: part.value),
                             )
                           else
                             TextSpan(
@@ -701,8 +701,11 @@ class _AttachmentState extends State<_Attachment> {
 
 
 /// 글 사이에 들어가는 이모티콘 한 개.
-class _Emoji extends StatelessWidget {
-  const _Emoji({required this.url});
+///
+/// **바깥 주소는 눌러야 받는다**(A-015 3번). 저절로 받으면 그 주소 주인에게 내 IP 가
+/// 찍힌다. 우리 중계 서버 파일만 바로 받는다.
+class EmojiInline extends StatefulWidget {
+  const EmojiInline({super.key, required this.url});
 
   final String url;
 
@@ -710,13 +713,38 @@ class _Emoji extends StatelessWidget {
   static const double side = 96;
 
   @override
+  State<EmojiInline> createState() => _EmojiInlineState();
+}
+
+class _EmojiInlineState extends State<EmojiInline> {
+  late bool _show = relay.autoLoadAllowed(widget.url);
+
+  @override
   Widget build(BuildContext context) {
+    if (!_show) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Tooltip(
+          message: '우리 중계 서버가 아닌 곳의 그림입니다. 보면 그 사이트에 내 IP 주소가 남습니다.',
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() => _show = true),
+            icon: const Icon(Icons.image_outlined, size: 16),
+            label: const Text('외부 이모티콘 · 눌러서 보기'),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: side, maxHeight: side),
+        constraints: const BoxConstraints(
+            maxWidth: EmojiInline.side, maxHeight: EmojiInline.side),
         // 못 받아왔을 때 줄이 통째로 안 그려지면 안 된다
-        child: Image.network(url, fit: BoxFit.contain,
+        child: Image.network(widget.url, fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
       ),
     );
@@ -780,10 +808,16 @@ class _EmojiSheetState extends State<_EmojiSheet> {
                         child: Column(
                           children: [
                             Expanded(
-                              child: Image.network(item['url']!,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, _, _) =>
-                                      const Icon(Icons.broken_image_outlined)),
+                              // 보관함에도 바깥 주소가 섞일 수 있다 - 그건 저절로 받지
+                              // 않고 자리 표시만 한다(A-015 3번). 골라서 보내는 것은 된다
+                              child: relay.autoLoadAllowed(item['url'] ?? '')
+                                  ? Image.network(item['url']!,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, _, _) =>
+                                          const Icon(Icons.broken_image_outlined))
+                                  : const Tooltip(
+                                      message: '외부 이모티콘(눌러서 보내면 받는 사람이 눌러서 봅니다)',
+                                      child: Icon(Icons.image_outlined)),
                             ),
                             Text(item['name'] ?? '',
                                 maxLines: 1,

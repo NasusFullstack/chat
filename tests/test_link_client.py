@@ -172,7 +172,18 @@ try:
     hits.clear()
     page.append_message("#a", "Mong", f"사진 {BASE}/wide.png", False, 2.0)
     page.append_message("#a", "Mong", f"뉴스 {BASE}/news", False, 3.0)
+    loop = QEventLoop(); QTimer.singleShot(800, loop.quit); loop.exec()
+    # **바깥 주소는 누르기 전에는 받지 않는다**(A-015 3번) - 받으면 그 주인에게 내 IP 가 찍힌다
+    check("바깥 링크는 누르기 전 요청 0건", len(hits) == 0, hits)
+    from PySide6.QtWidgets import QPushButton
+    from gui.preview.area import EXTERNAL_BUTTON_NAME
+    buttons = view.findChildren(QPushButton, EXTERNAL_BUTTON_NAME)
+    check("메시지마다 「미리보기 불러오기」 단추가 있다", len(buttons) == 2, len(buttons))
+    for button in buttons:
+        button.click()
     loop = QEventLoop(); QTimer.singleShot(4000, loop.quit); loop.exec()
+    check("누르면 단추가 사라진다",
+          not [b for b in view.findChildren(QPushButton, EXTERNAL_BUTTON_NAME) if not b.isHidden()])
 
     previews = view.findChildren(lp.ImagePreview)
     cards = view.findChildren(LinkCard)

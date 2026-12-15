@@ -94,5 +94,19 @@ def file_id_from(url: str) -> str:
     return file_id
 
 
+def auto_load_allowed(url: str) -> bool:
+    """**저절로** 불러와도 되는 주소인가 - 우리 중계 서버(jsserv)에 올린 파일만(A-015 3번).
+
+    남이 채팅에 적은 바깥 주소를 앱이 저절로 받으면, 그 주소 주인 서버에 **내 IP 와 접속
+    시각이 찍힌다**(채팅방 사람 전부의 것이). 그래서 바깥 주소의 이모티콘·링크 미리보기는
+    사람이 눌렀을 때만 받는다. 우리 서버 파일은 원래 거기서 오가므로 그대로 받는다.
+    """
+    if not file_id_from(url):
+        return False
+    path = url.split("?", 1)[0].split("#", 1)[0]
+    # /files/<id>/../../ 처럼 다른 자리로 빠지는 모양은 받지 않는다
+    return ".." not in path and "\\" not in path and "@" not in path
+
+
 def meta_url(file_id: str) -> str:
     return f"{SERVER}/files/{file_id}/meta"
