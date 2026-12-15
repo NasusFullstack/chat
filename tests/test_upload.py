@@ -186,6 +186,27 @@ chat._begin_upload = _real_begin
 check("나온 방에 줄 선 것은 건너뛰고 다음 것을 고른 방으로 올린다",
       _begun == [("#other", "y.bin")], _begun)
 
+# 쓰던 글은 방마다 따로(F02) - A 에서 쓰던 글이 B 로 나가면 안 된다
+chat.set_active_channel("#room")
+app.processEvents()
+chat.message_input.set_text("룸에 쓰던 글")
+chat.set_active_channel("#other")
+app.processEvents()
+check("다른 방으로 옮기면 입력줄이 그 방 것으로 바뀐다", chat.message_input.text() == "",
+      chat.message_input.text())
+chat.message_input.set_text("아더에 쓰던 글")
+chat.set_active_channel("#room")
+app.processEvents()
+check("돌아오면 쓰던 글이 돌아온다", chat.message_input.text() == "룸에 쓰던 글",
+      chat.message_input.text())
+chat.set_active_channel("#other")
+app.processEvents()
+check("다른 방 글도 그대로", chat.message_input.text() == "아더에 쓰던 글", chat.message_input.text())
+chat.reset()
+app.processEvents()
+check("로그아웃하면 쓰던 글이 남지 않는다", chat.message_input.text() == "" and not chat._drafts,
+      (chat.message_input.text(), chat._drafts))
+
 # ---------- 4) 실제 서버에 올려본다 ----------
 alive = False
 try:

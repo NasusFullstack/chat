@@ -73,6 +73,7 @@ class ChatPage(QWidget):
         self._mention_notice_timer: QTimer | None = None
         # 코어가 @호출 쿨타임으로 전송을 막으면 입력창 내용을 되살리기 위해 잠깐 보관
         self._pending_input_text = ""
+        self._drafts = {}
         # 지금 떠 있는 이모티콘 보관함(모달이 아니라 하나만 띄우고 참조를 들고 있음)
         self._emoji_picker = None
 
@@ -509,12 +510,15 @@ class ChatPage(QWidget):
         # 그 방에 올리려고 줄 세운 것도 버린다(올리는 중인 것은 끝나면 버려진다)
         self._upload_queue = [job for job in self._upload_queue if job[0] != channel]
         self.member_panel.forget_channel(channel)
+        self._drafts.pop(channel, None)
         index = self.tabs.indexOf(view)
         if index >= 0:
             self.tabs.removeTab(index)  # 남은 탭이 있으면 currentChanged가 활성 채널을 갱신함
         self.channel_sidebar.remove_channel(channel)
         view.deleteLater()
         if not self._log_views:
+            self.message_input.swap_draft(None)
+            self._close_emoji_picker()
             self._active_channel = ""
             self.channel_header.setText("")
             self._center_stack.setCurrentWidget(self._empty_label)
@@ -528,6 +532,11 @@ class ChatPage(QWidget):
         다음 로그인 화면에 남아있으면 안 됨"""
         for channel in list(self._log_views.keys()):
             self.remove_channel(channel)
+        self._pending_input_text = ""
+        self._drafts.clear()
+        self.message_input.swap_draft(None)
+        self._close_emoji_picker()
+        self._mention_notice.hide()
         self.member_panel.reset()
         self.my_id = ""
         # 떠 있던 오버레이/자동완성 팝업이 로그인 화면 위에 남지 않게 정리
@@ -556,6 +565,13 @@ class ChatPage(QWidget):
         view = self.tabs.widget(index)
         if view is None:
             return
+        if view.channel_name != self._active_channel:
+            self._close_emoji_picker()
+            previous = self.message_input.swap_draft(self._drafts.pop(view.channel_name, None))
+            if self._active_channel in self._log_views:
+                self._drafts[self._active_channel] = previous
+            self._pending_input_text = ""
+            self._mention_notice.hide()
         self._active_channel = view.channel_name
         self.channel_header.setText(view.channel_name)
         self._refresh_upload_buttons()

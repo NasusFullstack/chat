@@ -122,6 +122,17 @@ class MessageInput(QWidget):
         self.line.setText(text)
         self.line.setCursorPosition(len(text))
 
+    def swap_draft(self, draft):
+        previous = (self.text(), self._emoji_tokens.copy(), self.line.cursorPosition())
+        self._hide_popup()
+        self.clear()
+        if draft is not None:
+            text, tokens, cursor = draft
+            self._emoji_tokens.update(tokens)
+            self.line.setText(text)
+            self.line.setCursorPosition(cursor)
+        return previous
+
     def clear(self):
         self.line.clear()
         self._emoji_tokens.clear()
