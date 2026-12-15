@@ -122,6 +122,22 @@ check("물러난 뒤에는 평문 포트로 바뀐다", page.port_input.text() =
 check("두 번은 물러나지 않는다(무한 반복 방지)", window._try_plain_fallback() is False)
 
 
+# ---------- 5-1) 믿기로 한 서버인데 인증서를 못 읽으면 잇지 않는다 (R-09·A04) ----------
+from PySide6.QtNetwork import QSslCertificate  # noqa: E402
+
+from gui.network import ChatClient  # noqa: E402
+
+_probe = ChatClient()
+_probe._trusted_fingerprint = "ab" * 32
+_probe.peerCertificate = lambda: QSslCertificate()      # 빈 인증서
+_failed = []
+_probe.connection_failed.connect(_failed.append)
+_untrusted = []
+_probe.certificate_untrusted.connect(lambda *a: _untrusted.append(a))
+_probe._on_encrypted()
+check(f"인증서를 못 읽으면 실패로 알린다({_failed})", bool(_failed) and not _untrusted, _failed)
+
+
 # ---------- 6) 저장하는 비밀번호를 그대로 두지 않는가 ----------
 import json  # noqa: E402
 

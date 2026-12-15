@@ -163,7 +163,13 @@ class ChatClient(QSslSocket):
         now = ""
         if certificate is not None and not certificate.isNull():
             now = bytes(certificate.digest(QCryptographicHash.Algorithm.Sha256)).hex()
-        if now and now != self._trusted_fingerprint:
+        if not now:
+            # 믿기로 한 서버인데 인증서를 못 읽었다 - 예전엔 이때 그냥 통과했다(R-09·A04).
+            # 무엇과 맞춰 볼 수도 없으므로 잇지 않는다
+            self.abort()
+            self.connection_failed.emit("서버 인증서를 확인할 수 없습니다.")
+            return
+        if now != self._trusted_fingerprint:
             self.abort()
             self.certificate_untrusted.emit(self._pending_host, self._pending_port, now,
                                             "예전에 확인한 인증서와 다릅니다")

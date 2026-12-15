@@ -12,7 +12,7 @@ import time
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QIcon
-from PySide6.QtNetwork import QAbstractSocket, QSslSocket
+from PySide6.QtNetwork import QAbstractSocket
 from PySide6.QtWidgets import (
     QApplication, QDialog, QLineEdit, QMainWindow, QStackedWidget, QVBoxLayout, QWidget,
 )
@@ -118,8 +118,11 @@ class MainWindow(QMainWindow):
         self._auto_login_suppressed = False
         self._host = ""
         self._port = 0
-        # 지난번 채널에 다시 들어가는 중인가(그동안은 기억을 덮어쓰지 않는다)
+        # 지난번 채널에 다시 들어가는 중인가
         self._rejoining = False
+        # 다시 들어가려고 요청은 보냈지만 아직 들어갔다는 답이 없는 방. 기억 목록에서 빠지면
+        # 안 된다(답이 늦게 오는 사이 앱이 꺼지면 그 방들이 통째로 사라졌다 - A36·B22)
+        self._pending_rooms: set[str] = set()
         # 채널마다 직전에 본 참여자 - 새로 들어온 사람을 가려내는 데 쓴다
         self._seen_in_channel: dict[str, set] = {}
 
@@ -188,7 +191,7 @@ class MainWindow(QMainWindow):
 
         # 화면 순서 = 실제 사용 흐름 순서: 시작(로고) -> 로그인 -> 채널선택 -> 채팅
         self.startup_page = StartupPage()
-        self.login_page = LoginPage(self._handle_login_submit, self._handle_cancel_connect)
+        self.login_page = LoginPage(self._on_login_clicked, self._handle_cancel_connect)
         self.channel_page = ChannelPage(self._handle_channel_submit, self._handle_back_to_login)
         self.channel_page.refresh_btn.clicked.connect(self.request_room_list)
         self.chat_page = ChatPage(
@@ -554,6 +557,13 @@ class MainWindow(QMainWindow):
             self.chat_page.append_system(channel, text)
     # ---------------- 접속 / 재접속 / 연결 확인 ----------------
 
+    def _on_login_clicked(self, mode: str):
+        """사람이 누른 로그인/가입(버튼·Enter). 이미 붙는 중이면 한 번 더 받지 않는다 -
+        Enter 를 연타하면 접속이 겹쳐 앞의 것이 끊기고 로그인이 두 번 나갔다(A49·F06)."""
+        if self._connecting or self._quitting:
+            return
+        self._handle_login_submit(mode)
+
     def _handle_login_submit(self, mode: str):
         """로그인/회원가입 버튼 -> 입력값 검사 -> 세션 준비 -> 접속.
 
@@ -566,15 +576,20 @@ class MainWindow(QMainWindow):
 
         self._auth_mode = mode  # "login" 또는 "register" - 연결 완료 후 어느 쪽을 보낼지
         self._cancel_reconnect()
+        if self._probe is not None:
+            # 앞 접속의 네트워크 진단이 늦게 끝나 새 접속 화면 문구를 덮지 않게(A44)
+            self._probe.cancel()
+            self._probe = None
         self._intentional_close = False  # 이제부터 예기치 않게 끊기면 다시 붙어야 함
         self._remember(request)
         self.chat_page.set_protocol_mode(request.protocol)
+        # **통로부터 고르고 세션을 만든다**(A03). 세션은 만들 때 통로의 보내기 함수를 쥐는데,
+        # 거꾸로 하면 IRC↔서버 채팅을 바꾼 첫 로그인이 버려질 옛 통로로 나갔다.
+        # 이미 붙어 있는 연결도 다시 쓰지 않는다 - 그 사이 주소를 바꿨으면 로그인 정보가
+        # 옛 서버로 갔다(가입 직후 로그인은 한 번 더 붙는 것으로 충분하다)
+        self._use_link_for(request.protocol)
+        self.client.abort()
         self._start_session(request)
-
-        if self.client.state() == QSslSocket.SocketState.ConnectedState:
-            # 이미 연결돼 있으면 (예: 회원가입 후 바로 로그인) 재연결하지 않고 바로 전송
-            self._on_connected()
-            return
         self._connect_to(request)
     def _start_session(self, request):
         """로그인 시도마다 도메인 세션을 새로 만듦 - 이전 세션의 채널/멤버 상태가 안 섞이게.
@@ -587,6 +602,9 @@ class MainWindow(QMainWindow):
             request.protocol, request.host, request.port,
             transport=transport, on_event=self._on_domain_event,
         )
+        # 옛 세션이 걸어 둔 다시 들어가기 예약은 새 세션과 상관없다(A08·F30)
+        self._rejoining = False
+        self._pending_rooms = set()
         # 같은 서버에 다시 붙는 것이면 채널 열쇠를 이어 받는다(메모리에만 있다) - 안 그러면
         # 재접속 뒤 열쇠 채널만 다시 못 들어가고, 놓친 대화도 열쇠 없는 자리에서 찾는다
         if (old is not None and getattr(old, "channel_keys", None)
@@ -622,13 +640,14 @@ class MainWindow(QMainWindow):
             return
         old = self.client
         try:
+            old.disconnect()        # 옛 통로의 신호를 **먼저** 뗀다 - 끊는 순간 나오는 끊김
+        except Exception:  # noqa: BLE001   신호가 새 세션의 사고로 읽히지 않게(A03)
+            pass
+        try:
             old.abort()
         except Exception:  # noqa: BLE001
             pass
-        try:
-            old.disconnect()        # 옛 통로의 신호를 창에서 떼어낸다
-        except Exception:  # noqa: BLE001
-            pass
+        old.deleteLater()
         self.client = ServerChatLink(self) if want_ws else ChatClient()
         self._wire_client()
 
@@ -639,8 +658,6 @@ class MainWindow(QMainWindow):
         self.login_page.set_connecting(True)
         self._connecting = True
         self._connect_timer.start(CONNECT_TIMEOUT_MS)
-        # 서버 채팅은 WebSocket 으로 붙는다 - 통로부터 맞춰둔다
-        self._use_link_for(request.protocol)
         self.client.set_mode(request.protocol)
         try:
             self.client.connect_to_server(
@@ -684,6 +701,10 @@ class MainWindow(QMainWindow):
                     or self.login_page.pw_input.text())
 
     def _on_connected(self):
+        # 접속 시도 중이 아니거나 이미 로그인을 보냈으면 무시한다(늦게 온 연결 신호가
+        # 로그인을 두 번 보내지 않게 - A03)
+        if not self._connecting or self._auth_phase:
+            return
         # 소켓/TLS 연결은 끝났지만 아직 로그인 응답을 못 받은 상태이므로 취소/타임아웃을
         # 계속 활성 상태로 유지한 채 응답 대기 단계로 넘어간다 (연결만 되고 로그인 응답이
         # 영영 안 오는 경우에도 무한정 "연결 중"에 멈추지 않도록).
@@ -816,7 +837,8 @@ class MainWindow(QMainWindow):
 
         서비스가 유령을 죽이는 데 잠깐 걸리므로 아주 조금 기다렸다가 보낸다.
         """
-        QTimer.singleShot(1500, self.session.reclaim_nickname)
+        session = self.session      # 1.5초 사이 계정을 바꾸면 옛 세션 일은 버린다(A08)
+        QTimer.singleShot(1500, lambda: self.session is session and session.reclaim_nickname())
 
     def _on_certificate_untrusted(self, host: str, port: int, fingerprint: str, reason: str):
         """서버 인증서를 확인할 수 없을 때 - 사람에게 한 번 묻는다.
@@ -897,6 +919,10 @@ class MainWindow(QMainWindow):
                 f"{int(silence)}초 동안 아무 것도 오지 않아 죽은 연결로 판단하고 다시 붙습니다.",
                 tag="연결 확인")
             self.client.abort()
+            if isinstance(self.client, ServerChatLink):
+                # WebSocket 통로는 abort 를 "일부러 끊음"으로 보고 끊김 신호를 안 낸다 -
+                # 그대로 두면 다시 붙지 않고 죽은 채로 남는다(A09)
+                self._on_socket_disconnected()
     def _on_socket_disconnected(self):
         """서버와의 연결이 끊어졌을 때. 일부러 끊은 게 아니면 재접속 정책에 맡긴다.
 
@@ -912,19 +938,26 @@ class MainWindow(QMainWindow):
         self.client.set_mode(protocol)
         # 세션을 새로 만들어야 이전 연결의 채널/멤버 상태가 섞이지 않음
         transport = self.client.send_irc if protocol == "irc" else self.client.send_cmd
+        old = self.session
         self.session = build_session(
             protocol, self._host, self._port,
             transport=transport, on_event=self._on_domain_event,
         )
+        # 열쇠 채널에 다시 들어가려면 넣었던 열쇠가 있어야 한다(메모리에만 있다)
+        self.session.channel_keys.update(getattr(old, "channel_keys", {}) or {})
         self._rebuild_relay()
         self._auth_mode = "login"
         self._connecting = True
+        self._auth_phase = False
         # 타임아웃을 걸어둬야 "연결도 실패도 안 되고 매달려 있는" 경우에 다음 시도로 넘어감
         # (방화벽이 조용히 버리는 경우가 그렇다 - 실패 신호가 영영 안 온다)
         self._connect_timer.start(CONNECT_TIMEOUT_MS)
-        self.client.connect_to_server(
-            self._host, self._port, self._pending_cert_path, self._pending_ssl
-        )
+        try:
+            self.client.connect_to_server(
+                self._host, self._port, self._pending_cert_path, self._pending_ssl
+            )
+        except Exception as exc:  # noqa: BLE001 - 예: cert.pem 을 지웠다. 다음 차례로(A44)
+            self._on_connection_failed(str(exc))
     def _on_reconnect_logged_in(self):
         """재접속 후 로그인까지 성공했을 때 - 보던 채널로 다시 들어감"""
         self._stop_connecting()
@@ -1040,13 +1073,18 @@ class MainWindow(QMainWindow):
     def remember_channels(self):
         """지금 들어가 있는 채널을 적어둔다(다음에 켤 때 그대로 들어가게).
 
-        **다시 들어가는 동안에는 적지 않는다.** 한 방에 들어갈 때마다 덮어쓰면, 도중에
-        앱이 꺼지면 아직 못 들어간 방들이 통째로 사라진다.
+        다시 들어가는 중에도 적되, **아직 답을 기다리는 방도 함께 적는다.** 예전에는 그동안
+        아예 안 적었는데, 그러면 그 사이 새로 들어간 방이 빠졌고, 들어간 방만 적으면 도중에
+        앱이 꺼질 때 아직 못 들어간 방들이 통째로 사라진다.
         """
-        if self._rejoining or not self.my_id or not self._host:
+        if not self.my_id or not self._host:
             return
+        joined = list(self.chat_page.channels())
+        self._pending_rooms.difference_update(joined)
+        # 들어간 방 + 아직 답을 기다리는 방. 기다리는 방을 빼고 적으면, 답이 오기 전에
+        # 앱이 꺼질 때 그 방들이 기억에서 사라진다
         channel_store.save(self._host, self._port, self.my_id,
-                           self.chat_page.channels())
+                           joined + sorted(self._pending_rooms))
 
     def rejoin_saved_channels(self) -> bool:
         """지난번에 들어가 있던 채널에 다시 들어간다. 들어갈 게 있으면 True.
@@ -1060,15 +1098,33 @@ class MainWindow(QMainWindow):
         if not rooms:
             return False
         self._rejoining = True
+        self._pending_rooms = set(rooms)
+        # 예약은 **지금 세션에만** 쓴다. 그 사이 로그아웃·다른 계정으로 바꾸면 옛 방
+        # 요청이 새 세션으로 나가던 문제(A08·F30)
+        session = self.session
         for index, room in enumerate(rooms):
-            QTimer.singleShot(index * 400, lambda r=room: self.session.join_channel(r))
+            QTimer.singleShot(index * 400, lambda r=room: self.session is session
+                              and session.join_channel(r))
         # 마지막 요청이 나간 뒤에 기억을 다시 열어준다
-        QTimer.singleShot(len(rooms) * 400 + 100, self._rejoin_done)
+        QTimer.singleShot(len(rooms) * 400 + 100,
+                          lambda: self.session is session and self._rejoin_done())
         return True
+
+    # 다시 들어가기 요청을 다 보낸 뒤 이만큼 기다려도 답이 없는 방은 기억에서 뺀다
+    # (없어진 방·밴 당한 방이 영영 남지 않게)
+    REJOIN_GRACE_MS = 15_000
 
     def _rejoin_done(self):
         self._rejoining = False
         self.remember_channels()
+        session = self.session
+        QTimer.singleShot(self.REJOIN_GRACE_MS,
+                          lambda: self.session is session and self._forget_pending_rooms())
+
+    def _forget_pending_rooms(self):
+        if self._pending_rooms and not self._rejoining:
+            self._pending_rooms.clear()
+            self.remember_channels()
     @property
     def is_reconnecting(self) -> bool:
         return self._reconnect.active
@@ -1192,9 +1248,20 @@ class MainWindow(QMainWindow):
         # 앱이 닫히는 중에 재접속 타이머가 걸림
         self._intentional_close = True
         self._cancel_reconnect()
+        self._stop_connecting()
         self._say_goodbye("종료")
+        # 중계 연결을 확실히 닫는다. 프로세스가 죽으면 어차피 닫히지만, 먼저 인사하고
+        # 나가야 서버가 방을 바로 치운다
+        self.stop_battle()
+        # 모아둔 대화를 마지막으로 밀어낸다. 안 하면 방금 나눈 이야기가 통째로 안 올라가서
+        # 그 사이에 없던 사람이 그만큼을 영영 못 본다
+        if getattr(self, "log_sync", None) is not None:
+            self.log_sync.stop()
         self._tray.hide()
         super().closeEvent(event)
+        # 앱은 마지막 창이 닫혀도 안 끝나게 해 뒀다(트레이용). 트레이로 안 숨기고 닫는
+        # 길에서는 직접 끝내야 한다 - 안 그러면 창 없는 프로세스가 남는다(A10)
+        QApplication.instance().quit()
     def changeEvent(self, event):
         # 버튼 클릭이 아니라 더블클릭/에어로 스냅 등 다른 경로로 최대화 상태가
         # 바뀌어도 타이틀바의 최대화<->복원 아이콘이 항상 실제 상태와 맞도록 동기화
@@ -1252,13 +1319,7 @@ class MainWindow(QMainWindow):
     def quit_app(self):
         """트레이 메뉴의 '종료' - 이제 진짜로 끝낸다."""
         self._quitting = True
-        # 중계 연결을 확실히 닫는다. 프로세스가 죽으면 어차피 닫히지만, 먼저 인사하고
-        # 나가야 서버가 방을 바로 치운다
-        self.stop_battle()
-        # 모아둔 대화를 마지막으로 밀어낸다. 안 하면 방금 나눈 이야기가 통째로 안 올라가서
-        # 그 사이에 없던 사람이 그만큼을 영영 못 본다
-        if getattr(self, "log_sync", None) is not None:
-            self.log_sync.stop()
+        # 정리(전투 연결 닫기·모아둔 대화 밀어내기)는 closeEvent 가 한다
         self.close()
         QApplication.instance().quit()
     def _resize_edges_at(self, local_pos: QPoint) -> Qt.Edges:

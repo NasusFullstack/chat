@@ -230,8 +230,11 @@ check("창에 전투를 멈추는 창구가 있다", hasattr(window, "stop_battl
 source_window = io.open(_os.path.join(_REPO, "gui/main_window.py"), encoding="utf-8").read()
 logout_block = source_window.split("_say_goodbye(\"로그아웃\")", 1)[1].split("def ", 1)[0]
 check("로그아웃할 때 전투를 멈춘다", "stop_battle()" in logout_block, logout_block[:120])
+# 종료 정리는 closeEvent 한 곳에서 한다(트레이 '종료'도 close() 를 거친다 - A10)
 quit_block = source_window.split("def quit_app", 1)[1].split("def ", 1)[0]
-check("종료할 때도 멈춘다", "stop_battle()" in quit_block, quit_block[:120])
+close_block = source_window.split("def closeEvent", 1)[1].split("def ", 1)[0]
+check("종료할 때도 멈춘다", "stop_battle()" in close_block and "self.close()" in quit_block,
+      close_block[:120])
 
 # ESC -> 물어보고 이탈
 import gui_client  # noqa: E402

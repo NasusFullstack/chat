@@ -116,7 +116,10 @@ run_until(w3, lambda: any("회원가입" in t for _, t in seen3))
 seen3.clear()
 w3.login_page.pw_input.setText("WRONGPW")
 w3._handle_login_submit("login")
-run_until(w3, lambda: any("일치" in t or "실패" in t or "없" in t for _, t in seen3))
+# 로그인 버튼은 이제 늘 새로 연결한다(A03). "연결 중... (평문(암호화 없음))"의 '없'에
+# 먼저 걸리지 않게 연결 안내 문구는 빼고 기다린다
+run_until(w3, lambda: any(("일치" in t or "실패" in t or "없" in t) and "연결 중" not in t
+                          for _, t in seen3))
 login_errs = [t for src, t in seen3 if src == "login"]
 checks.append((f"틀린 비밀번호 안내가 표시됨 (관측: {login_errs[-1:]})",
                any(("비밀번호" in t or "일치" in t or "실패" in t) for t in login_errs)))
