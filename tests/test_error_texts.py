@@ -184,6 +184,15 @@ w9._maybe_auto_login()
 checks.append(("붙는 중에는 자동 로그인을 겹쳐 보내지 않는다", sent9 == []))
 w9._connecting = False
 
+# ===== 9-1) 인증서 검사가 끊은 연결로는 로그인을 보내지 않는다(A-N03) =====
+w9._connecting = True
+w9._auth_phase = False
+w9.client.abort()
+w9._on_connected()
+checks.append(("끊긴 연결에 늦게 온 '연결됨'으로는 로그인을 안 보낸다", w9._auth_phase is False))
+w9._connecting = False
+w9._connect_timer.stop()
+
 # ===== 10) 끊겨 있으면 보내지 않고 쓴 글을 둔다(F01) =====
 sent10 = []
 w9.chat_page.on_send = lambda ch, text: sent10.append((ch, text))

@@ -732,6 +732,10 @@ class MainWindow(QMainWindow):
         # 로그인을 두 번 보내지 않게 - A03)
         if not self._connecting or self._auth_phase:
             return
+        # 인증서 검사(같은 신호에 먼저 붙은 network._on_encrypted)가 방금 끊었으면 보내지
+        # 않는다. 확인 창이 떠 있는 사이 새 접속이 시작됐어도 그건 아직 안 붙었다(A-N03)
+        if self.client.state() != QAbstractSocket.SocketState.ConnectedState:
+            return
         # 소켓/TLS 연결은 끝났지만 아직 로그인 응답을 못 받은 상태이므로 취소/타임아웃을
         # 계속 활성 상태로 유지한 채 응답 대기 단계로 넘어간다 (연결만 되고 로그인 응답이
         # 영영 안 오는 경우에도 무한정 "연결 중"에 멈추지 않도록).
