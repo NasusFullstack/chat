@@ -28,7 +28,12 @@ def _find_default_cert() -> str:
 
 
 def _format_ts(ts: float) -> str:
-    return datetime.datetime.fromtimestamp(ts).strftime("%H:%M")
+    # 윈도는 3001년을 넘거나 음수인 시각에서 OSError 를 낸다. 이상한 시각 하나로 그 줄(과
+    # 받아온 나머지 줄)을 못 그리면 안 된다 - 시각만 비운다(H-A23, 12-16)
+    try:
+        return datetime.datetime.fromtimestamp(ts).strftime("%H:%M")
+    except (OverflowError, OSError, ValueError, TypeError):
+        return ""
 
 
 _URL_PATTERN = re.compile(r'((?:https?://|www\.)[^\s<>"]+)')

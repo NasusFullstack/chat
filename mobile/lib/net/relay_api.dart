@@ -163,7 +163,7 @@ class ChatLogApi {
   bool isVouched(Map<String, Object?> line) {
     if (!line.containsKey('seen')) return true;
     final seen = line['seen'];
-    if (seen is num && seen >= 2) return true;
+    if (seen is int && seen >= 2) return true;
     final sender = '${line['sender'] ?? ''}';
     return line['own'] == true &&
         line['who'] == relay.whoId(protocol, host, port, sender);
@@ -179,7 +179,9 @@ class ChatLogApi {
   void record(String channel, String sender, String text, double ts,
       {bool mine = false}) {
     if (channel.isEmpty || sender.isEmpty || text.isEmpty) return;
-    _queued.putIfAbsent(channel, () => []).add({
+    // 자리는 **넣을 때** 정한다(H-A05, 12-16). 올릴 때 다시 계산하면 그 사이 열쇠가 바뀐 경우
+    // 앞 대화가 다른 자리로 올라간다
+    _queued.putIfAbsent(_room(channel), () => []).add({
       'ts': ts,
       'sender': sender,
       'text': text,
@@ -221,7 +223,7 @@ class ChatLogApi {
       if (lines.isEmpty) continue;
       final batch = lines.take(fallbackPostLines).toList();
       lines.removeRange(0, batch.length);
-      final room = _room(entry.key);
+      final room = entry.key;
       try {
         await http
             .post(
@@ -241,7 +243,7 @@ class ChatLogApi {
     final room = _room(channel);
     try {
       final response = await http
-          .get(Uri.parse('${relay.logsUrl}/$room?since=${since.toStringAsFixed(3)}'))
+          .get(Uri.parse('${relay.logsUrl}/$room?since=$since'))
           .timeout(_timeout);
       final lines = _json(response)?['lines'];
       if (lines is! List) return const [];

@@ -662,6 +662,7 @@ class AppState extends ChangeNotifier {
     _session = null;
     myId = '';
     _channelKeys.clear();
+    _pendingFetch.clear();
     channels.clear();
     lines.clear();
     members.clear();
@@ -720,6 +721,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 채널마다 마지막으로 보낸 받아오기 요청. 늦게 온 옛 답은 버린다(H-A14, 12-16 -
+  /// PC 의 B34 와 같다). 로그아웃·채널을 나감·열쇠가 바뀜·같은 채널에 새 요청도 옛 답을 버린다
+  final _pendingFetch = <String, Object>{};
+
   /// 내가 없는 동안 오간 이야기를 받아온다.
   ///
   /// 기준은 **내가 마지막으로 본 줄의 시각**이다. 그보다 뒤엣것만 달라고 하면 이미
@@ -727,7 +732,11 @@ class AppState extends ChangeNotifier {
   Future<void> fetchMissed(String channel) async {
     // **서버 채팅은 받아올 것이 없다.** 들어갈 때 응답에 하루치가 실려 온다 -
     // 여기서 또 물으면 같은 이야기가 두 벌로 쌓인다
-    if (_logs == null) return;
+    final logs = _logs;
+    if (logs == null) return;
+    final key = _keyFor(channel);
+    final token = Object();
+    _pendingFetch[channel] = token;
     final seen = lines[channel] ?? const <ChatLine>[];
     double newest = 0;
     for (final line in seen) {
@@ -742,13 +751,19 @@ class AppState extends ChangeNotifier {
       // 여기 기록이 아예 없으면 하루치를 다 받아온다(처음 들어온 채널)
       newest = DateTime.now().millisecondsSinceEpoch / 1000 - 24 * 3600;
     }
-    final missed = await _logs?.missed(channel, newest) ?? const [];
-    if (missed.isEmpty) return;
+    final List<Map<String, Object?>> missed;
+    try {
+      missed = await logs.missed(channel, newest);
+      if (_pendingFetch[channel] != token || !identical(logs, _logs) ||
+          key != _keyFor(channel) || !channels.contains(channel) || missed.isEmpty) return;
+    } finally {
+      if (_pendingFetch[channel] == token) _pendingFetch.remove(channel);
+    }
     _add(channel, ChatLine.system(
         text: '── 내가 없는 동안 오간 이야기 ${missed.length}줄 ──', at: DateTime.now()));
     for (final line in missed) {
       final ts = ((line['ts'] as num?) ?? 0).toDouble();
-      if (!(_logs?.isVouched(line) ?? true)) {
+      if (!logs.isVouched(line)) {
         // 한 곳에서만 올라왔고 말한 본인이 확인하지도 않은 줄 - 누가 꾸며 넣었을 수
         // 있으므로 그 사람이 한 말처럼 그리지 않는다(R-02)
         _add(channel, ChatLine.system(

@@ -294,8 +294,16 @@ class ChatSession:
         return (normalize(channel) if normalize else channel).casefold()
 
     def _remember_key(self, channel: str, key: str):
-        if key and channel:
-            self.channel_keys[self._key_name(channel)] = key
+        if not key or not channel:
+            return
+        name = self._key_name(channel)
+        # **이미 들어가 있는 채널은 그때 넣은 열쇠를 지킨다**(H-A05 덧붙임, 12-16). 들어가 있는
+        # 채널에 다시 /join 하며 친 열쇠(틀렸을 수도 있다)로 덮으면, 서버는 다시 들어오는 것을
+        # 무시하는데 우리만 새 열쇠를 믿고 기록을 엉뚱한 자리에 올리고 받는다
+        if name in self.channel_keys and any(
+                self._key_name(joined) == name for joined in self.joined_channels):
+            return
+        self.channel_keys[name] = key
 
     def channel_key(self, channel: str) -> str:
         if not channel:

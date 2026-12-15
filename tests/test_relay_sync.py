@@ -94,17 +94,38 @@ check("본인 확인이 있어도 보낸 사람 자리와 다르면 안 믿는�
       not _vsync.is_vouched({"sender": "두리", "text": "a", "seen": 1, "own": True, "who": _who}))
 check("seen 이 엉뚱한 값이어도 죽지 않는다",
       not _vsync.is_vouched({"sender": "몽키", "text": "a", "seen": "x"}))
+# H-A09(12-16): 모양이 다른 값은 믿지 않는다(예전엔 "5"·2.5·true 를 숫자로 바꿔 믿었고 Infinity 는 예외)
+check("seen 이 글자·소수·참거짓·무한대면 믿지 않고 죽지도 않는다",
+      not any(_vsync.is_vouched({"sender": "몽키", "text": "a", "seen": bad})
+              for bad in ("5", 2.5, True, float("inf"))))
+check("own 이 참거짓이 아니면 본인 확인으로 안 친다",
+      not _vsync.is_vouched({"sender": "몽키", "text": "a", "seen": 1, "own": "yes", "who": _who}))
 
 _ksync = ChatLogSync("irc", "home.pdlab.kr", 6697, key_for=lambda ch: "열쇠1" if ch == "#비밀방" else "")
 check("올리고 받는 자리도 열쇠를 쓴다", _ksync._room("#비밀방") == keyed
       and _ksync._room("#일반") == relay.room_id("irc", "home.pdlab.kr", 6697, "#일반"))
 _ksync.record("#일반", "몽키", "내 말", mine=True)
 _ksync.record("#일반", "두리", "남의 말")
-_queued = _ksync._queued["#일반"]
+_queued = _ksync._queued[_ksync._room("#일반")]
 check("내 줄에만 내 자리(who)를 붙인다",
       _queued[0].get("who") == _who and "who" not in _queued[1], _queued)
 _ksync._timer.stop()
 _ksync._queued.clear()
+
+# H-A05(12-16): 올릴 자리는 넣을 때 정한다 - 모아 두는 사이 열쇠가 바뀌어도 앞 줄은 그때 자리로
+_keys = {"#비밀방": "열쇠1"}
+_msync = ChatLogSync("irc", "home.pdlab.kr", 6697, key_for=lambda ch: _keys.get(ch, ""))
+_posted = []
+_msync._post = lambda room, lines: _posted.append((room, [line["text"] for line in lines]))
+_msync.record("#비밀방", "몽키", "앞 말")
+_keys["#비밀방"] = "열쇠2"
+_msync.record("#비밀방", "몽키", "뒷 말")
+_msync.flush()
+check("모아 두는 사이 열쇠가 바뀌어도 앞 줄은 그때 자리로 올린다",
+      sorted(_posted) == sorted([(keyed, ["앞 말"]),
+                                 (relay.room_id("irc", "home.pdlab.kr", 6697, "#비밀방", "열쇠2"),
+                                  ["뒷 말"])]), _posted)
+_msync._timer.stop()
 
 from chat_core.history_adapter import NullHistoryStore  # noqa: E402
 from chat_core.session import build_session as _build  # noqa: E402
@@ -117,6 +138,15 @@ _sess.join_channel("#비밀방")
 check(f"열쇠 채널에 다시 들어갈 때 넣었던 열쇠를 쓴다({_sent[-1]!r})",
       _sent[-1].strip().endswith("열쇠1") and _sess.channel_key("#비밀방".upper()) == "열쇠1", _sent)
 check("열쇠는 파일이 아니라 세션 메모리에만 있다", _sess.channel_keys == {"#비밀방": "열쇠1"},
+      _sess.channel_keys)
+# H-A05 덧붙임(12-16): 들어가 있는 채널에 다시 /join 하며 친 열쇠로 덮지 않는다
+_sess.joined_channels.add("#비밀방")
+_sess.join_channel("#비밀방", "틀린열쇠")
+check("들어가 있는 채널은 처음 넣은 열쇠를 지킨다", _sess.channel_key("#비밀방") == "열쇠1",
+      _sess.channel_keys)
+_sess.joined_channels.discard("#비밀방")
+_sess.join_channel("#비밀방", "새열쇠")
+check("나와서 새 열쇠로 들어가면 새 열쇠를 기억한다", _sess.channel_key("#비밀방") == "새열쇠",
       _sess.channel_keys)
 
 # ---------- 1-0) 받아오기: 경계 줄·모양 틀린 줄·늦게 온 옛 답은 버린다(B34) ----------
@@ -186,10 +216,15 @@ _fsync._manager.next_body = json.dumps({"lines": [
     {"sender": "a", "text": "경계", "ts": 100.123456},
     {"sender": "a", "text": "새 줄", "ts": 100.5},
     {"sender": "a", "text": "", "ts": 101},
-    {"sender": "a", "text": "시각없음"}, 7]}).encode()
+    {"sender": "a", "text": "시각없음"}, 7,
+    {"sender": "a", "text": "먼 미래", "ts": 1e12}]}).encode()
 _fsync.fetch("#방", 100.123456)
 _fsync._manager.replies[-1].finished.fire()
-check("경계 줄·빈 줄·시각 없는 줄·모양 틀린 줄은 뺀다", _got == [("#방", ["새 줄"])], _got)
+check("경계 줄·빈 줄·시각 없는 줄·모양 틀린 줄·그릴 수 없는 시각은 뺀다(H-A23)",
+      _got == [("#방", ["새 줄"])], _got)
+from gui.helpers import _format_ts  # noqa: E402
+check("그릴 수 없는 시각이 와도 시각 칸만 비운다(H-A23)",
+      _format_ts(1e12) == "" and _format_ts(-1e12) == "" and len(_format_ts(100.0)) == 5)
 _fsync._timer.stop()
 
 # ---------- 1-1-1) 오류 기록에는 받은 줄의 본문을 안 남긴다(R-16) ----------

@@ -8,7 +8,11 @@
 /// 서버에는 멀쩡히 쌓여 있었다(실측: #pdlab 38줄). 조용히 틀리는 종류라 검사로 못 박는다.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:chupchat/app_state.dart';
 import 'package:chupchat/core/events.dart';
@@ -33,6 +37,19 @@ class FakeLogs extends ChatLogApi {
 
   @override
   Future<void> flush() async {}
+}
+
+/// 답을 검사가 정한 때에 돌려주는 가짜(늦게 온 옛 답 흉내).
+class GatedLogs extends FakeLogs {
+  GatedLogs(this.replies);
+
+  final List<Future<List<Map<String, Object?>>>> replies;
+
+  @override
+  Future<List<Map<String, Object?>>> missed(String channel, double since) {
+    asked.add((channel: channel, since: since));
+    return replies.removeAt(0);
+  }
 }
 
 /// 무엇을 올리려 했는지만 적는 가짜(네트워크 없음).
@@ -160,12 +177,75 @@ void main() {
     expect(logs.isVouched({'sender': '두리', 'text': 'a'}), isTrue);
   });
 
-  test('열쇠 채널은 다른 자리에서 받는다', () {
-    final keyed = ChatLogApi('irc', 'home.pdlab.kr', 6697,
-        keyFor: (c) => c == '#비밀방' ? '열쇠1' : '');
-    expect(relay.roomId('irc', 'home.pdlab.kr', 6697, '#비밀방', '열쇠1'),
-        isNot(relay.roomId('irc', 'home.pdlab.kr', 6697, '#비밀방')));
-    keyed.record('#일반', '몽키', '내 말', 1, mine: true);
+  test('열쇠 채널 조회와 게시에 같은 자리를 쓴다', () async {
+    const host = 'chat.invalid';
+    const channel = '#sample';
+    final room = relay.roomId('irc', host, 6697, channel, 'fixture');
+    final logs = ChatLogApi('irc', host, 6697,
+        keyFor: (_) => 'fixture', identity: () => ('me', 'fixture'));
+    final calls = <http.Request>[];
+    await http.runWithClient(() async {
+      await logs.missed(channel, 0);
+      logs.record(channel, 'me', 'sample', 1, mine: true);
+      await logs.flush();
+    }, () => MockClient((request) async {
+      calls.add(request);
+      return http.Response('{"lines":[]}', 200);
+    }));
+    expect(calls.map((e) => e.method), ['GET', 'POST']);
+    expect(calls.map((e) => e.url.pathSegments.last), [room, room]);
+    expect(calls.last.headers['X-Chup-Token'], 'fixture');
+    expect(calls.last.headers['X-Chup-Who'], relay.whoId('irc', host, 6697, 'me'));
+  });
+
+  // H-A05(12-16): 올릴 자리는 넣을 때 정한다. 모아 두는 사이 열쇠가 바뀌어도 앞 줄은 그때 자리로
+  test('모아 두는 사이 열쇠가 바뀌어도 앞 줄은 그때 자리로 올린다', () async {
+    const host = 'chat.invalid';
+    var key = 'k1';
+    final logs = ChatLogApi('irc', host, 6697, keyFor: (_) => key);
+    final posted = <String, String>{};
+    await http.runWithClient(() async {
+      logs.record('#sample', 'a', '앞 말', 1);
+      key = 'k2';
+      logs.record('#sample', 'a', '뒷 말', 2);
+      await logs.flush();
+    }, () => MockClient((request) async {
+      posted[request.url.pathSegments.last] = request.body;
+      return http.Response('{}', 200);
+    }));
+    final k1 = relay.roomId('irc', host, 6697, '#sample', 'k1');
+    final k2 = relay.roomId('irc', host, 6697, '#sample', 'k2');
+    expect(posted.keys.toSet(), {k1, k2});
+    expect(posted[k1], contains('앞 말'));
+    expect(posted[k2], contains('뒷 말'));
+  });
+
+  // H-A14(12-16): 같은 채널에 새 요청이 나갔거나 채널을 나갔으면 늦게 온 옛 답은 버린다
+  test('늦게 온 옛 답은 버리고 새 답만 그린다', () async {
+    final state = joined('#pdlab');
+    final slow = Completer<List<Map<String, Object?>>>();
+    state.logsForTest = GatedLogs([
+      slow.future,
+      Future.value([{'ts': 5.0, 'sender': '두리', 'text': '새 답'}]),
+    ]);
+    final first = state.fetchMissed('#pdlab');
+    await state.fetchMissed('#pdlab');
+    slow.complete([{'ts': 4.0, 'sender': '두리', 'text': '옛 답'}]);
+    await first;
+    final texts = state.lines['#pdlab']!.map((l) => l.text).toList();
+    expect(texts, contains('새 답'));
+    expect(texts, isNot(contains('옛 답')));
+  });
+
+  test('나간 채널에 늦게 온 답은 그리지 않는다', () async {
+    final state = joined('#pdlab');
+    final slow = Completer<List<Map<String, Object?>>>();
+    state.logsForTest = GatedLogs([slow.future]);
+    final pending = state.fetchMissed('#pdlab');
+    state.handleEvent(const ChannelLeft('#pdlab'));
+    slow.complete([{'ts': 4.0, 'sender': '두리', 'text': '나간 뒤 답'}]);
+    await pending;
+    expect(state.lines['#pdlab'], isNull);
   });
 
   test('받아온 것이 없으면 화면을 건드리지 않는다', () async {

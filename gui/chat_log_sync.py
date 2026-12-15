@@ -58,6 +58,10 @@ REQUEST_TIMEOUT_MS = 15_000
 # 이 안에 든 같은 말에만 seq를 매긴다
 SAME_LINE_SECONDS = 5.0
 
+# 받아온 줄 시각의 상한(3000-01-01). 윈도의 시각 변환은 3001년을 넘으면 오류가 나서, 서버가
+# 이상한 시각을 주면 그 줄을 그리다 받아오기 전체가 멈췄다(H-A23, 12-16)
+MAX_TS = 32_503_680_000
+
 
 class ChatLogSync(QObject):
     """채널별로 올리고 받아온다. 화면은 신호로만 안다."""
@@ -77,7 +81,7 @@ class ChatLogSync(QObject):
         self._token_for = token_for or (lambda who: "")
         self._me = me or (lambda: "")      # 로그인한 내 이름(본인 표를 고르는 데)
         self._manager = QNetworkAccessManager(self)
-        self._queued: dict[str, list[dict]] = {}
+        self._queued: dict[str, list[dict]] = {}   # 올릴 자리(room) → 줄들
         self._recent: dict[str, list[dict]] = {}   # seq를 매기려고 최근 줄만 기억
         # 채널마다 마지막으로 보낸 받아오기 요청 - 늦게 온 옛 답은 버린다(B34)
         self._fetching: dict[str, object] = {}
@@ -99,7 +103,9 @@ class ChatLogSync(QObject):
                 "seq": self._seq_for(channel, sender, text, when)}
         if mine:
             line["who"] = self.who(sender)     # "이건 내 말" - 서버가 표로 확인한다
-        queue = self._queued.setdefault(channel, [])
+        # 올릴 자리(열쇠를 섞은 room)는 **넣을 때** 정한다(H-A05, 12-16). 올릴 때 다시 계산하면
+        # 모아 두는 6초 사이 열쇠가 바뀐 경우 앞 대화가 다른 자리로 올라간다
+        queue = self._queued.setdefault(self._room(channel), [])
         queue.append(line)
         if len(queue) > QUEUE_LIMIT:
             # 넘치면 **오래된 것부터** 버린다. 최근 것이 따라잡는 데 더 쓸모 있다
@@ -125,18 +131,18 @@ class ChatLogSync(QObject):
         return min(seq, 99)
 
     def flush(self):
-        """모아둔 것을 채널마다 한 번씩 보낸다."""
+        """모아둔 것을 자리마다 한 번씩 보낸다."""
         self._timer.stop()
-        for channel, queue in list(self._queued.items()):
+        for room, queue in list(self._queued.items()):
             if not queue:
                 continue
-            batch, self._queued[channel] = queue[:MAX_LINES_PER_POST], queue[MAX_LINES_PER_POST:]
-            self._post(channel, batch)
-            if self._queued[channel]:
+            batch, self._queued[room] = queue[:MAX_LINES_PER_POST], queue[MAX_LINES_PER_POST:]
+            self._post(room, batch)
+            if self._queued[room]:
                 self._timer.start()   # 남은 것은 다음 차례에
 
-    def _post(self, channel: str, lines: list[dict]):
-        url = f"{relay.LOGS_URL}/{self._room(channel)}"
+    def _post(self, room: str, lines: list[dict]):
+        url = f"{relay.LOGS_URL}/{room}"
         request = QNetworkRequest(QUrl(url))
         request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
         nick = self._me()
@@ -177,7 +183,7 @@ class ChatLogSync(QObject):
                              and line["text"] and isinstance(line.get("sender", ""), str)
                              and isinstance(line.get("ts"), (int, float))
                              and not isinstance(line.get("ts"), bool)
-                             and line["ts"] > since] if isinstance(rows, list) else []
+                             and since < line["ts"] < MAX_TS] if isinstance(rows, list) else []
                 except (ValueError, UnicodeDecodeError, RecursionError):
                     lines = []
             reply.deleteLater()
@@ -204,13 +210,13 @@ class ChatLogSync(QObject):
         """
         if "seen" not in line:
             return True
-        try:
-            if int(line.get("seen", 0)) >= 2:
-                return True
-        except (TypeError, ValueError):
-            pass
+        # 모양이 다른 값(글자 "5", 소수, true, Infinity)은 믿지 않는다 - int() 로 바꿔 보면
+        # "5"가 5가 되고 Infinity 는 예외가 났다(H-A09, 12-16). 우리 서버는 정수·참거짓만 준다
+        seen = line["seen"]
+        if type(seen) is int and seen >= 2:
+            return True
         sender = str(line.get("sender", ""))
-        return bool(line.get("own")) and line.get("who") == self.who(sender)
+        return line.get("own") is True and line.get("who") == self.who(sender)
 
     def _guard(self, reply):
         """매달려 있지 않게 시간 제한을 건다."""
