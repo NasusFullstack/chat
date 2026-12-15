@@ -23,17 +23,11 @@ pip install -q -r requirements.txt
 pip install -q pyinstaller
 
 echo [2/6] Building GUI client (recommended, for friends)...
-rem --onedir: 실행할 때마다 임시폴더에 압축을 새로 푸는 --onefile 방식은 그 타이밍에
-rem 백신이 끼어들면 "Failed to load Python DLL" 오류가 나는 경우가 있어서, 미리 풀린
-rem 상태로 배포하는 --onedir로 바꿈 (대신 파일 하나가 아니라 폴더로 나눠줘야 함 -
-rem installer.iss로 만든 설치 프로그램을 같이 배포하면 사용자는 그래도 파일 하나만 받음)
-rem 치트 연출용 이미지(배틀크루저/미네랄/가스)는 있으면 같이 넣고, 없으면 건너뜀 -
-rem 앱이 파일 없을 때는 직접 그리는 쪽으로 폴백하므로 없어도 빌드/실행 둘 다 정상
-set EXTRA_DATA=
-if exist battlecruiser.png set EXTRA_DATA=%EXTRA_DATA% --add-data "battlecruiser.png;."
-if exist mineral.png set EXTRA_DATA=%EXTRA_DATA% --add-data "mineral.png;."
-if exist gas.png set EXTRA_DATA=%EXTRA_DATA% --add-data "gas.png;."
-pyinstaller --noconfirm --clean --onedir --windowed --icon=icon.ico --add-data "icon.ico;." --add-data "icon.png;." --add-data "CHANGELOG.md;."%EXTRA_DATA% --name FriendChat_GUI gui_client.py
+rem GUI 는 FriendChat_GUI.spec 하나로 만든다(CI 의 release.yml 과 같은 명령).
+rem 예전에는 여기에 옵션을 따로 늘어놓아서 시작 그림·전투 그림·빼는 Qt 모듈이
+rem spec 과 어긋났다 - spec 이 빌드 설정의 유일한 출처다(CLAUDE.md '배포').
+rem 치트 그림(battlecruiser/mineral/gas.png)은 파일이 있을 때만 spec 이 알아서 넣는다.
+pyinstaller --noconfirm --clean FriendChat_GUI.spec
 
 echo [3/6] Building CLI client (lightweight, for friends)...
 pyinstaller --noconfirm --clean --onefile --console --name FriendChat_CLI cli_client.py
