@@ -122,6 +122,20 @@ for i in range(MAX_PENDING_AVATARS + 20):
 check(f"미완성 버퍼가 {MAX_PENDING_AVATARS}건 근처로 제한됨",
       len(s.irc_avatar_chunks) <= MAX_PENDING_AVATARS + 1, len(s.irc_avatar_chunks))
 
+print("\n[8-1] 조각 번호에 '²' 같은 글자가 와도 받는 쪽이 터지지 않는가")
+# isdigit() 는 '²' 를 숫자로 치지만 int() 는 못 읽는다(ValueError). 남이 보낸 한 줄이다
+s, sent, evs = new_session()
+odd = irc_protocol.format_privmsg("#chan", f"\x01{irc_protocol.AVATAR_CTCP_TAG} t1 \u00b2/\u00b2 QUJD\x01")
+try:
+    s.handle_incoming(irc_protocol.parse_line(f":odd!u@h {odd}"))
+    crashed = ""
+except ValueError as e:
+    crashed = str(e)
+check("이상한 조각 번호에도 예외가 안 남", not crashed, crashed)
+check("채팅으로도 안 샘", not [e for e in evs if isinstance(e, events.MessageReceived)], evs)
+check("parse_ctcp_avatar 가 조각 번호로 읽지 않음",
+      irc_protocol.parse_ctcp_avatar(f"\x01{irc_protocol.AVATAR_CTCP_TAG} t1 \u00b2/\u00b2 QUJD\x01")[1:3] == (1, 1))
+
 print("\n[9] 엄격한 서버(512에서 자름)와 실제 왕복")
 
 

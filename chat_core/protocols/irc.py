@@ -239,7 +239,8 @@ class IrcProtocol(CommonCommands):
     def _is_reportable_numeric(command: str) -> bool:
         if command in INFO_NUMERICS:
             return True
-        return command.isdigit() and 400 <= int(command) <= 599
+        # isascii(): '²' 처럼 isdigit() 만 통과하고 int() 는 못 읽는 글자를 거른다
+        return command.isascii() and command.isdigit() and 400 <= int(command) <= 599
 
     @staticmethod
     def _numeric_text(msg) -> str:

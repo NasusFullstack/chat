@@ -348,7 +348,10 @@ def parse_ctcp_avatar(text: str) -> tuple[str, int, int, str] | None:
     parts = body.split(" ", 2)
     if len(parts) == 3 and "/" in parts[1]:
         index_text, _, total_text = parts[1].partition("/")
-        if index_text.isdigit() and total_text.isdigit():
+        # isascii() 도 본다: isdigit() 는 '²' 같은 글자도 숫자로 치는데 int() 는 그걸
+        # 못 읽고 ValueError 를 낸다 - 남이 보낸 한 줄로 받는 쪽 처리가 터지면 안 된다
+        if (index_text.isascii() and index_text.isdigit()
+                and total_text.isascii() and total_text.isdigit()):
             index, total = int(index_text), int(total_text)
             if 1 <= index <= total:
                 return parts[0], index, total, parts[2]
