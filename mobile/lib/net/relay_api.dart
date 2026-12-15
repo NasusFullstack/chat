@@ -87,39 +87,47 @@ class ProfileApi {
   }
 
   /// 이 사람들 얼굴을 받아온다. 이미 물어본 사람은 알아서 건너뛴다.
+  ///
+  /// 한 번에 [fallbackLookup] 명씩 나눠 묻는다(C-E27, 12-16). 예전엔 앞의 60명만 묻고 나머지도
+  /// "물어봤다"고 적어 영영 안 물었다. 못 받은 묶음은 기억에서 빼서 다음에 다시 묻는다(PC 와 같게).
   Future<Map<String, Who>> lookup(Iterable<String> nicks) async {
-    final fresh = nicks.where((n) => n.isNotEmpty && !_asked.contains(n)).toList();
+    final fresh =
+        nicks.where((n) => n.isNotEmpty && !_asked.contains(n)).toSet().toList();
     if (fresh.isEmpty) return const {};
-    final batch = fresh.take(fallbackLookup).toList();
-    _asked.addAll(batch);
-
-    final byId = {
-      for (final nick in batch) relay.whoId(protocol, host, port, nick): nick
-    };
-    try {
-      final response = await http
-          .post(
-            Uri.parse('${relay.profilesUrl}/lookup'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'who': byId.keys.toList()}),
-          )
-          .timeout(_timeout);
-      final found = _json(response)?['profiles'];
-      if (found is! Map) return const {};
-      final out = <String, Who>{};
-      found.forEach((who, profile) {
-        final nick = byId[who];
-        if (nick == null || profile is! Map) return;
-        final avatar = profile['avatar'];
-        out[nick] = Who(
-          avatar: avatar is String ? avatar : '',
-          client: ClientInfo.fromJson(profile['client']),
-        );
-      });
-      return out;
-    } on Object {
-      return const {};
+    _asked.addAll(fresh);
+    final out = <String, Who>{};
+    for (var start = 0; start < fresh.length; start += fallbackLookup) {
+      final batch = fresh.skip(start).take(fallbackLookup).toList();
+      final byId = {
+        for (final nick in batch) relay.whoId(protocol, host, port, nick): nick
+      };
+      try {
+        final response = await http
+            .post(
+              Uri.parse('${relay.profilesUrl}/lookup'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'who': byId.keys.toList()}),
+            )
+            .timeout(_timeout);
+        final found = _json(response)?['profiles'];
+        if (found is! Map) {
+          _asked.removeAll(batch);
+          continue;
+        }
+        found.forEach((who, profile) {
+          final nick = byId[who];
+          if (nick == null || profile is! Map) return;
+          final avatar = profile['avatar'];
+          out[nick] = Who(
+            avatar: avatar is String ? avatar : '',
+            client: ClientInfo.fromJson(profile['client']),
+          );
+        });
+      } on Object {
+        _asked.removeAll(batch);
+      }
     }
+    return out;
   }
 
   /// 그 사람을 다시 물어보게 한다(프로필이 바뀐 걸 알았을 때).

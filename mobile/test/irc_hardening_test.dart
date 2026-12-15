@@ -116,7 +116,7 @@ void main() {
   });
 
   test('그림 문자를 반으로 자르지 않는다', () {
-    final text = '가' * 121 + 'ab' + '\u{1F600}' * 20;
+    final text = '${'가' * 121}ab${'\u{1F600}' * 20}';
     final pieces = splitMessage(text);
     expect(pieces.join(), text);
     for (final p in pieces) {

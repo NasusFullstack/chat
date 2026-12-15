@@ -138,6 +138,9 @@ class AppState extends ChangeNotifier {
   /// 0줄**이 오던 버그가 있었다. 그 규칙을 검사에 베껴 쓰면 코드가 바뀔 때 검사는
   /// 안 바뀌어서 또 못 잡는다(CLAUDE.md 11-5). 진짜 코드가 무엇을 묻는지 봐야 한다
   set logsForTest(ChatLogApi fake) => _logs = fake;
+
+  /// 시험용: 세션을 직접 꽂는다(귓속말이 보일 방 맞추기 등을 서버 없이 본다)
+  set sessionForTest(ChatPort session) => _session = session;
   final FileApi files = FileApi();
 
   /// 사람마다의 아이콘(base64). 서버에서 받아온다 - 상대가 접속해 있지 않아도 보인다
@@ -642,8 +645,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 세션이 귓속말을 보일 방(activeChannel)을 지금 보는 방(current)과 맞춘다(C-E25, 12-16).
+  /// 예전엔 마지막으로 들어간 방에 고정돼, 다른 방을 보는 중이거나 그 방을 나온 뒤에는
+  /// 귓속말이 안 보이는 방(또는 나간 방)으로 갔다.
+  void _syncActive() {
+    final session = _session;
+    if (session is ChatSession) session.activeChannel = current;
+    if (session is ServerSession) session.activeChannel = current;
+  }
+
   void showChannel(String channel) {
     current = channel;
+    _syncActive();
     unread[channel] = 0;
     notifyListeners();
   }
@@ -755,7 +768,9 @@ class AppState extends ChangeNotifier {
     try {
       missed = await logs.missed(channel, newest);
       if (_pendingFetch[channel] != token || !identical(logs, _logs) ||
-          key != _keyFor(channel) || !channels.contains(channel) || missed.isEmpty) return;
+          key != _keyFor(channel) || !channels.contains(channel) || missed.isEmpty) {
+        return;
+      }
     } finally {
       if (_pendingFetch[channel] == token) _pendingFetch.remove(channel);
     }
@@ -825,6 +840,7 @@ class AppState extends ChangeNotifier {
         lines.putIfAbsent(channel, () => []);
         members.putIfAbsent(channel, () => []);
         if (current.isEmpty) current = channel;
+        _syncActive();
         if (!returning) {
           _add(channel, ChatLine.system(text: text, at: DateTime.now()));
         }
@@ -840,6 +856,7 @@ class AppState extends ChangeNotifier {
         _seenMembers.remove(channel);
         _rememberRooms();
         if (current == channel) current = channels.isEmpty ? '' : channels.first;
+        _syncActive();
       case ChannelJoinFailed(:final text):
         statusText = '채널 입장 실패 · $text';
         _statusIsTransient = true;
