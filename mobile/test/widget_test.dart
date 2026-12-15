@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chupchat/app_state.dart';
+import 'package:chupchat/core/events.dart';
 import 'package:chupchat/ui/chat_page.dart';
 import 'package:chupchat/ui/layout.dart';
 
@@ -85,6 +86,21 @@ void main() {
     tester.view.physicalSize = narrow;
     await tester.pumpAndSettle();
     expect(find.text('쓰다 만 글'), findsOneWidget);
+  });
+
+  // H-A18(12-16): 나간 방의 쓰던 글은 버린다(PC 와 같다). 같은 이름 방에 다시 들어가도 옛 글이 없어야
+  testWidgets('나갔다 같은 이름 방에 다시 들어가면 쓰던 글이 남지 않는다', (tester) async {
+    final state = sampleState();
+    await pumpAt(tester, narrow, ChatPage(state: state));
+    await tester.enterText(find.byType(TextField), '나가기 전 글');
+    await tester.pump();
+    state.handleEvent(const ChannelLeft('#일반'));
+    await tester.pumpAndSettle();
+    state.handleEvent(const ChannelJoined('#일반', '#일반 입장 완료'));
+    state.showChannel('#일반');
+    await tester.pumpAndSettle();
+    expect(find.text('나가기 전 글'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('글이 길어도 화면 밖으로 안 나간다', (tester) async {

@@ -14,6 +14,14 @@ final own = '${relay.server}/files/${'a1' * 12}/사진.png';
 const outside = 'https://example.com/e1.png';
 
 void main() {
+  // H-A03(12-16): 같은 자리의 위젯이 다른 주소로 다시 그려져도 앞 주소의 허락을 잇지 않는다
+  testWidgets('주소 변경은 이전 표시 동의를 이어받지 않는다', (tester) async {
+    Widget page(String url) => MaterialApp(home: Scaffold(body: EmojiInline(url: url)));
+    await tester.pumpWidget(page(own));
+    expect(find.byType(Image), findsOneWidget);
+    await tester.pumpWidget(page(outside));
+    expect(find.byType(Image), findsNothing);
+  });
   test('저절로 받아도 되는 주소는 우리 중계 서버 파일뿐', () {
     expect(relay.autoLoadAllowed(own), isTrue);
     expect(relay.autoLoadAllowed(outside), isFalse);

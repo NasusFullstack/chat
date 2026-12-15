@@ -57,6 +57,13 @@ class _ChatPageState extends State<ChatPage> {
 
   void _onChanged() {
     if (!mounted) return;
+    // **나간 방의 쓰던 글은 버린다**(H-A18, 12-16 - PC remove_channel 과 같다). 안 버리면
+    // 같은 이름 방에 다시 들어갔을 때 옛 글·늦게 온 사진 주소가 그 방 입력줄에 남는다
+    for (final name in _drafts.keys.toList()) {
+      if (name.isEmpty || widget.state.channels.contains(name)) continue;
+      final expired = _drafts.remove(name)!;
+      WidgetsBinding.instance.addPostFrameCallback((_) => expired.dispose());
+    }
     setState(() {});
     // 새 줄이 오면 맨 아래로. 위를 보고 있을 때는 끌어내리지 않는다
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -127,7 +134,7 @@ class _ChatPageState extends State<ChatPage> {
     // 기기마다 권한이 달라 따로 붙여야 한다)
     final picked = await picker.pickImage(source: ImageSource.gallery);
     if (!mounted || picked == null) return;
-    if (widget.state.current != channel || !widget.state.canUploadHere) {
+    if (!identical(_drafts[channel], draft) || widget.state.current != channel || !widget.state.canUploadHere) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('채널이 바뀌어 사진을 올리지 않았습니다.')),
       );
@@ -141,13 +148,16 @@ class _ChatPageState extends State<ChatPage> {
           .showSnackBar(SnackBar(content: Text(result.note)));
       return;
     }
-    // 바로 보내지 않고 입력줄에 넣는다 - 한마디 덧붙이거나 지울 수 있어야 한다
+    // 바로 보내지 않고 입력줄에 넣는다 - 한마디 덧붙이거나 지울 수 있어야 한다.
+    // 올리는 사이 그 방에서 나왔으면(초안을 버렸으면) 넣지 않는다
+    if (!identical(_drafts[channel], draft)) return;
     final now = draft.text;
     draft.text = now.isEmpty ? result.url : '$now ${result.url}';
     draft.selection = TextSelection.collapsed(offset: draft.text.length);
   }
 
   Future<void> _showEmoji() async {
+    final channel = widget.state.current;
     final draft = _input;
     final picked = await showModalBottomSheet<String>(
       context: context,
@@ -155,6 +165,7 @@ class _ChatPageState extends State<ChatPage> {
       builder: (_) => _EmojiSheet(state: widget.state),
     );
     if (!mounted || picked == null || picked.isEmpty) return;
+    if (!identical(_drafts[channel], draft)) return;
     // 입력줄에 넣고 보낼 때 그대로 나간다. 보이는 건 주소지만 받는 쪽은 그림으로 본다
     final now = draft.text;
     final mark = formatEmoji(picked);
@@ -758,6 +769,14 @@ class EmojiInline extends StatefulWidget {
 
 class _EmojiInlineState extends State<EmojiInline> {
   late bool _show = relay.autoLoadAllowed(widget.url);
+
+  // 줄을 다시 그릴 때 이 상태가 **다른 주소**에 재사용될 수 있다. 앞 주소에서 누른 「보기」가
+  // 새 바깥 주소로 이어지면 안 누른 그림을 받아온다 - 주소가 바뀌면 다시 판단한다(H-A03, 12-16)
+  @override
+  void didUpdateWidget(covariant EmojiInline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _show = relay.autoLoadAllowed(widget.url);
+  }
 
   @override
   Widget build(BuildContext context) {
