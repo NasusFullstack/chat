@@ -105,6 +105,36 @@ jobs:
           "$SIGNER" verify --print-certs "$APK" | grep -q 'CN=ChupChat' \
             || { echo '우리 키로 서명되지 않았다 - 이대로 내보내면 업데이트가 안 깔린다'; exit 1; }
 
+      # **서명 지문까지 맞춰 본다**(A-015 7번, A29). 위 검사는 이름(CN)만 봐서, 같은 이름으로
+      # 새로 만든 다른 키도 통과한다. 저장소 변수 ANDROID_CERT_SHA256 에 지금 키의 SHA-256
+      # 지문을 적어 두면 그것과 다를 때 멈춘다. 지문은 공개 값이라 비밀값이 아니라 변수에 둔다.
+      # **변수가 아직 없으면 경고만 하고 넘어간다** - 등록 전에 릴리스가 막히지 않게
+      - name: 서명 지문 대조
+        env:
+          WANT: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -eu
+          APK=mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner
+          GOT=$("$SIGNER" verify --print-certs "$APK" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 \
+            | tr -d ' :' | tr 'A-F' 'a-f')
+          echo "APK 서명 지문(SHA-256): $GOT"
+          if [ "${#GOT}" -ne 64 ]; then
+            echo "::error::APK 서명 지문을 읽지 못했습니다"
+            exit 1
+          fi
+          WANT=$(printf '%s' "$WANT" | tr -d ' :' | tr 'A-F' 'a-f')
+          if [ -z "$WANT" ]; then
+            echo "::warning::저장소 변수 ANDROID_CERT_SHA256 이 없어 서명 지문을 대조하지 않았습니다. 위 지문이 지금 친구들 폰에 깔린 APK 의 지문과 같은지 확인한 뒤 등록하세요."
+            exit 0
+          fi
+          if [ "$GOT" != "$WANT" ]; then
+            echo "::error::서명 지문이 등록한 값과 다릅니다(등록 $WANT). 이대로 내보내면 친구들 폰에서 업데이트가 안 깔립니다."
+            exit 1
+          fi
+          echo "서명 지문이 등록한 값과 같습니다."
+
       - uses: actions/upload-artifact@v4
         with:
           name: apk
