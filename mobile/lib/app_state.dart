@@ -51,6 +51,11 @@ class ChatLine {
   final DateTime at;
 }
 
+/// 암호화를 끄고 비밀번호를 넣었을 때 보여줄 말. 왜 막혔는지와 어떻게 하면 되는지를 같이 쓴다
+const plainPasswordBlockedText =
+    '비밀번호는 암호화 연결로만 보냅니다. 암호화 없이 보내면 같은 와이파이의 다른 사람이 '
+    '비밀번호를 볼 수 있어요. 「암호화해서 연결」을 켜거나 비밀번호를 비워 주세요.';
+
 class AppState extends ChangeNotifier {
   AppState() {
     // **한 번만** 듣는다. connect() 안에서 듣기 시작하면 다시 붙을 때마다 듣는
@@ -269,6 +274,14 @@ class AppState extends ChangeNotifier {
     ChatKind kind = ChatKind.irc,
     bool makeAccount = false,
   }) async {
+    // **사람이 암호화를 끈 채 비밀번호를 넣어도 막는다**(A-015 1번). 암호화 없이 보내면
+    // 같은 와이파이의 누구든 비밀번호를 그대로 읽는다. 자동 접속도 이 길로 오므로 여기
+    // 한 곳에서 막는다. 비밀번호 없이 들어가는 것은 그대로 된다
+    if (kind == ChatKind.irc && !secure && password.isNotEmpty) {
+      statusText = plainPasswordBlockedText;
+      notifyListeners();
+      return false;
+    }
     statusText = '연결 중...';
     chatKind = kind;
     notifyListeners();

@@ -24,6 +24,11 @@ SERVER_HOST = "chupchat"
 SERVER_PORT = 0
 SERVER_LABEL = "춥채팅 서버"
 
+# SSL 을 끄고 비밀번호를 넣었을 때 보여줄 말. 왜 막혔는지와 어떻게 하면 되는지를 같이 쓴다
+PLAIN_PASSWORD_BLOCKED_TEXT = (
+    "비밀번호는 암호화(SSL) 접속으로만 보냅니다. 암호화 없이 보내면 같은 와이파이의 "
+    "다른 사람이 비밀번호를 볼 수 있어요. SSL을 켜거나 비밀번호 칸을 비워 주세요.")
+
 
 @dataclass(frozen=True)
 class LoginRequest:
@@ -75,6 +80,11 @@ def parse_login_values(values: dict) -> tuple[LoginRequest | None, str]:
     elif protocol == IRC:
         if not host or not port_text or not user_id:
             return None, "서버 주소/포트/닉네임을 입력하세요."
+        if password and not values.get("ssl"):
+            # **사람이 SSL 을 끈 채 비밀번호를 넣어도 막는다**(A-015 1번). 암호화 없이 보내면
+            # 같은 와이파이의 누구든 비밀번호를 그대로 읽는다. 저장해 둔 자동 로그인도 이
+            # 길로 오므로 여기 한 곳에서 막는다. 비밀번호 없이 들어가는 것은 그대로 된다
+            return None, PLAIN_PASSWORD_BLOCKED_TEXT
     elif not host or not port_text or not user_id or not password:
         return None, "모든 항목을 입력하세요."
 

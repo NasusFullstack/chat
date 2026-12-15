@@ -76,6 +76,21 @@ req, why = parse_login_values({"protocol": "irc", "host": "home.pdlab.kr",
                                "port": "6697", "user_id": "mong", "use_ssl": True})
 check("IRC 는 그대로 된다", req is not None, why)
 
+# ---------- 2-1) SSL 을 끄고 비밀번호를 넣으면 막는다 (A-015 1번) ----------
+from gui.login_request import PLAIN_PASSWORD_BLOCKED_TEXT  # noqa: E402
+
+req, why = parse_login_values({"protocol": "irc", "host": "home.pdlab.kr", "port": "6667",
+                               "user_id": "mong", "password": "nickserv비번", "ssl": False})
+check("SSL 을 끄고 비밀번호를 넣으면 막는다", req is None, req)
+check("왜 막혔는지·어떻게 하면 되는지 말한다",
+      why == PLAIN_PASSWORD_BLOCKED_TEXT and "SSL" in why and "비워" in why, why)
+req, why = parse_login_values({"protocol": "irc", "host": "home.pdlab.kr", "port": "6667",
+                               "user_id": "mong", "password": "", "ssl": False})
+check("비밀번호 없이 평문으로는 그대로 들어간다", req is not None and not req.use_ssl, why)
+req, why = parse_login_values({"protocol": "irc", "host": "home.pdlab.kr", "port": "6697",
+                               "user_id": "mong", "password": "nickserv비번", "ssl": True})
+check("SSL 을 켜면 비밀번호와 같이 들어간다", req is not None and req.use_ssl, why)
+
 # ---------- 3) 로그인 화면 ----------
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
