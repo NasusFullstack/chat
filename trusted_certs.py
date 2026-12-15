@@ -64,3 +64,34 @@ def readable(fingerprint: str) -> str:
     """사람이 눈으로 비교할 수 있게 두 글자씩 끊어서 보여준다."""
     clean = (fingerprint or "").replace(":", "").replace(" ", "").upper()
     return ":".join(clean[i:i + 2] for i in range(0, len(clean), 2))
+
+
+def _two_lines(fingerprint: str) -> str:
+    """32바이트 지문을 16바이트씩 두 줄로. 한 줄(95자)이면 창 밖으로 삐져나간다."""
+    parts = readable(fingerprint).split(":")
+    half = (len(parts) + 1) // 2
+    return "\n".join(":".join(chunk) for chunk in (parts[:half], parts[half:]) if chunk)
+
+
+def question_text(host: str, port: int, fingerprint: str, known: str, reason: str) -> str:
+    """인증서를 믿을지 물을 때의 글(A-015 2번) - 새 지문, 예전 지문, 바뀐 이유를 같이 보인다.
+
+    예전에는 "자체 서명입니다. 신뢰할까요?" 석 줄뿐이라 무엇을 믿는지 대조할 수가 없었다.
+    지문이 바뀐 경우는 특히 짧게 넘기면 안 된다 - 누가 중간에 끼었을 수도 있다.
+    """
+    where = f"{host}:{port}"
+    lines = []
+    if known:
+        lines += [f"{where}의 인증서가 예전과 달라졌습니다.",
+                  "서버를 바꾼 것이 아니라면 누가 중간에 끼었을 수 있어 위험합니다."]
+    else:
+        lines += [f"{where} 서버의 인증서를 확인할 수 없습니다.",
+                  "개인이 운영하는 서버는 대부분 자체 서명 인증서를 씁니다."]
+    if reason:
+        lines.append(f"이유: {reason}")
+    lines += ["", "새 지문(SHA-256)", _two_lines(fingerprint)]
+    if known:
+        lines += ["예전 지문", _two_lines(known)]
+    lines += ["", "서버 관리자에게 받은 지문과 같을 때만 「예」를 누르세요.",
+              "그래도 신뢰할까요?" if known else "이 서버를 신뢰할까요?"]
+    return "\n".join(lines)

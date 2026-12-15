@@ -883,14 +883,12 @@ class MainWindow(QMainWindow):
         import gui_client  # 지연 import - 이유는 파일 맨 위 docstring 참고
 
         self._stop_connecting()
+        if not fingerprint:
+            # 지문을 못 읽었으면 무엇을 믿을지 보여줄 수도 기억할 수도 없다 - 묻지 않는다
+            self.login_page.show_status("서버 인증서를 읽지 못해 접속하지 않았습니다.")
+            return
         known = trusted_certs.fingerprint_of(host, port)
-        if known:
-            # 지문이 바뀐 경우는 짧게 넘기면 안 된다 - 누가 중간에 끼었을 수도 있다
-            question = (f"{host}의 인증서가 예전과 달라졌습니다.\n"
-                        "서버를 바꾼 것이 아니라면 위험합니다.\n\n그래도 신뢰할까요?")
-        else:
-            question = (f"{host}은(는) 자체 서명 인증서를 씁니다.\n"
-                        "개인이 운영하는 서버는 대부분 이렇습니다.\n\n이 서버를 신뢰할까요?")
+        question = trusted_certs.question_text(host, port, fingerprint, known, reason)
         agreed = gui_client.themed_question(self, "보안 접속", question)
         if not agreed:
             self.login_page.show_status("보안 접속을 취소했습니다.")

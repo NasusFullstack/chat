@@ -16,6 +16,31 @@ import irc_protocol
 import trusted_certs
 
 
+# 인증서를 못 믿는 이유를 사람 말로(A-015 2번). Qt 원문(영어)을 그대로 띄우면 아무도
+# 안 읽는다. 모르는 종류만 원문을 쓴다
+_SSL_REASON_TEXT = {
+    QSslError.SslError.SelfSignedCertificate: "자체 서명 인증서(정식 인증기관이 확인해 주지 않음)",
+    QSslError.SslError.SelfSignedCertificateInChain: "자체 서명 인증서(정식 인증기관이 확인해 주지 않음)",
+    QSslError.SslError.UnableToGetLocalIssuerCertificate: "발급한 기관을 확인할 수 없음",
+    QSslError.SslError.UnableToGetIssuerCertificate: "발급한 기관을 확인할 수 없음",
+    QSslError.SslError.UnableToVerifyFirstCertificate: "발급한 기관을 확인할 수 없음",
+    QSslError.SslError.CertificateUntrusted: "믿을 수 있는 기관의 인증서가 아님",
+    QSslError.SslError.HostNameMismatch: "인증서에 적힌 이름이 접속한 주소와 다름",
+    QSslError.SslError.CertificateExpired: "인증서 기한이 지남",
+    QSslError.SslError.CertificateNotYetValid: "인증서 사용 시작일이 아직 안 됨",
+}
+
+
+def plain_ssl_reasons(errors) -> str:
+    """Qt 인증서 오류 목록 -> 겹치지 않는 사람 말 한 줄."""
+    seen = []
+    for error in errors:
+        text = _SSL_REASON_TEXT.get(error.error()) or error.errorString()
+        if text and text not in seen:
+            seen.append(text)
+    return ", ".join(seen)
+
+
 class ChatClient(QSslSocket):
     """서버와의 TLS 소켓 통신 + 라인 프로토콜 파싱을 담당 (커스텀 JSON 프로토콜 / 실제 IRC 프로토콜 둘 다 지원)"""
 
@@ -201,7 +226,7 @@ class ChatClient(QSslSocket):
             if certificate is not None and not certificate.isNull():
                 fingerprint = bytes(
                     certificate.digest(QCryptographicHash.Algorithm.Sha256)).hex()
-            reasons = "; ".join(error.errorString() for error in errors)
+            reasons = plain_ssl_reasons(errors)
             self.abort()
             self.certificate_untrusted.emit(self._pending_host, self._pending_port,
                                             fingerprint, reasons)

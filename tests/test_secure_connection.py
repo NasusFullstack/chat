@@ -85,18 +85,58 @@ import gui_client  # noqa: E402
 real_question = gui_client.themed_question
 gui_client.themed_question = lambda parent, title, text: (
     asked.update(title=title, text=text), False)[1]
-window._on_certificate_untrusted("home.pdlab.kr", 6697, "aabbcc", "자체 서명")
+NEW_FP = "ab" * 32
+OLD_FP = "cd" * 32
+window._on_certificate_untrusted("home.pdlab.kr", 6697, NEW_FP, "자체 서명 인증서")
 gui_client.themed_question = real_question
-# 물음은 짧아야 한다 - 지문과 오류 원문을 늘어놓으면 아무도 안 읽고 그냥 누른다
+# 무엇을 믿는지 대조할 수 있어야 한다(A-015 2번) - 새 지문과 이유를 보인다
 message = asked.get("text", "")
 check(f"어느 서버인지 알려준다({message.splitlines()[0] if message else ''})",
-      "home.pdlab.kr" in message, message)
-check("자체 서명이라는 것과 무엇을 묻는지가 분명하다",
-      "자체 서명" in message and "신뢰" in message, message)
-check(f"세 줄을 넘지 않는다({len([x for x in message.splitlines() if x.strip()])}줄)",
-      len([x for x in message.splitlines() if x.strip()]) <= 3, message)
+      "home.pdlab.kr:6697" in message, message)
+check("이유를 보인다", "이유: 자체 서명 인증서" in message, message)
+check("새 지문을 사람이 대조할 수 있게 보인다",
+      "새 지문(SHA-256)" in message and "AB:AB:AB" in message, message)
+check("처음 보는 서버면 예전 지문 칸은 없다", "예전 지문" not in message, message)
+check("지문 한 줄이 창 밖으로 안 나간다(16바이트씩)",
+      max(len(x) for x in message.splitlines()) <= 60, message)
+check("무엇을 묻는지가 분명하다", "신뢰할까요?" in message, message)
 check("거절하면 신뢰 목록에 남지 않는다",
       trusted_certs.fingerprint_of("home.pdlab.kr", 6697) == "")
+
+# 바뀐 지문: 새 지문·예전 지문·이유를 같이 보인다
+trusted_certs.trust("home.pdlab.kr", 6697, OLD_FP)
+asked.clear()
+gui_client.themed_question = lambda parent, title, text: (
+    asked.update(title=title, text=text), False)[1]
+window._on_certificate_untrusted("home.pdlab.kr", 6697, NEW_FP, "예전에 확인한 인증서와 다릅니다")
+gui_client.themed_question = real_question
+message = asked.get("text", "")
+check("바뀌었다고 분명히 말한다", "예전과 달라졌습니다" in message, message)
+check("새 지문과 예전 지문을 둘 다 보인다",
+      "새 지문" in message and "AB:AB" in message and "예전 지문" in message
+      and "CD:CD" in message, message)
+check("바뀐 이유를 보인다", "이유: 예전에 확인한 인증서와 다릅니다" in message, message)
+check("거절하면 예전 지문이 그대로다",
+      trusted_certs.fingerprint_of("home.pdlab.kr", 6697) == OLD_FP)
+trusted_certs.forget("home.pdlab.kr", 6697)
+
+# 지문을 못 읽었으면 묻지도 기억하지도 않는다
+asked.clear()
+gui_client.themed_question = lambda parent, title, text: (
+    asked.update(title=title, text=text), True)[1]
+window._on_certificate_untrusted("home.pdlab.kr", 6697, "", "자체 서명 인증서")
+gui_client.themed_question = real_question
+check("빈 지문이면 묻지 않는다", not asked, asked)
+check("빈 지문은 기억하지 않는다", trusted_certs.fingerprint_of("home.pdlab.kr", 6697) == "")
+
+# Qt 오류 원문 대신 사람 말
+from PySide6.QtNetwork import QSslError as _QSslError  # noqa: E402
+from gui.network import plain_ssl_reasons  # noqa: E402
+_reasons = plain_ssl_reasons([_QSslError(_QSslError.SslError.SelfSignedCertificate),
+                              _QSslError(_QSslError.SslError.HostNameMismatch),
+                              _QSslError(_QSslError.SslError.SelfSignedCertificate)])
+check(f"인증서 오류를 사람 말로 겹치지 않게({_reasons})",
+      _reasons.count("자체 서명") == 1 and "이름이 접속한 주소와 다름" in _reasons, _reasons)
 
 # ---------- 5) 보안 포트가 막힌 곳 대비 ----------
 check("보안 접속이 막히면 평문으로 한 번 물러난다", hasattr(window, "_try_plain_fallback"))

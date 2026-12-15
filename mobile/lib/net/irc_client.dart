@@ -22,6 +22,23 @@ import 'trusted_certs.dart' as certs;
 // 예전처럼 이 파일에서 import 해 온 곳들이 안 바뀌게 그대로 내보낸다.
 export 'chat_link.dart' show LinkState;
 
+/// 인증서를 못 믿는 이유를 사람 말로(A-015 2번). dart:io 는 무엇이 틀렸는지 알려주지
+/// 않으므로 인증서에서 볼 수 있는 것만 본다. 다 아니면 "믿을 수 있는 기관이 아님"이다.
+String badCertificateReason({
+  required String subject,
+  required String issuer,
+  required DateTime notBefore,
+  required DateTime notAfter,
+  required DateTime now,
+}) {
+  final reasons = <String>[
+    if (subject == issuer) '자체 서명 인증서(정식 인증기관이 확인해 주지 않음)',
+    if (now.isAfter(notAfter)) '인증서 기한이 지남',
+    if (now.isBefore(notBefore)) '인증서 사용 시작일이 아직 안 됨',
+  ];
+  return reasons.isEmpty ? '믿을 수 있는 기관의 인증서가 아님' : reasons.join(', ');
+}
+
 class IrcClient implements ChatLink {
   IrcClient();
 
@@ -55,6 +72,14 @@ class IrcClient implements ChatLink {
   @override
   bool fingerprintChanged = false;
 
+  /// 달라졌을 때 예전에 믿기로 한 지문 - 새 지문과 나란히 보여 대조하게 한다(A-015 2번)
+  @override
+  String previousFingerprint = '';
+
+  /// 인증서를 못 믿은 이유(사람 말)
+  @override
+  String certReason = '';
+
   bool get isConnected => _socket != null;
 
   /// 서버에 붙는다. [secure]면 TLS로 붙는다(대부분의 IRC 서버가 6697 포트에서 쓴다).
@@ -74,6 +99,8 @@ class IrcClient implements ChatLink {
     await close();
     pendingFingerprint = '';
     fingerprintChanged = false;
+    previousFingerprint = '';
+    certReason = '';
     _state.add(LinkState.connecting);
     final known = secure ? await certs.knownFingerprint(host, port) : '';
     try {
@@ -90,6 +117,15 @@ class IrcClient implements ChatLink {
                 // 모르는 인증서다. 붙지 않고 사람에게 물어볼 거리만 남긴다
                 pendingFingerprint = seen;
                 fingerprintChanged = known.isNotEmpty;
+                previousFingerprint = known;
+                certReason = known.isNotEmpty
+                    ? '예전에 믿기로 한 인증서와 다릅니다'
+                    : badCertificateReason(
+                        subject: cert.subject,
+                        issuer: cert.issuer,
+                        notBefore: cert.startValidity,
+                        notAfter: cert.endValidity,
+                        now: DateTime.now());
                 return false;
               },
             )

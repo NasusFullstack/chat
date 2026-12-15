@@ -51,4 +51,10 @@ abstract class ChatLink {
 
   /// 전에 믿기로 한 것과 달라졌는가. 서버 채팅은 늘 거짓.
   bool get fingerprintChanged;
+
+  /// 달라졌을 때 **예전에 믿기로 한** 지문(A-015 2번). 처음 보는 서버면 빈 값.
+  String get previousFingerprint;
+
+  /// 인증서를 못 믿은 이유(사람 말). 서버 채팅은 늘 빈 값.
+  String get certReason;
 }

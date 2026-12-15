@@ -184,8 +184,10 @@ class _LoginPageState extends State<LoginPage>
     // 처음 보는 인증서라 못 붙은 경우 - 지문을 보여주고 한 번만 묻는다.
     // **서버 채팅에는 이 길이 없다**(정식 인증서라 물어볼 것이 없다 - 늘 빈 값)
     if (!ok && widget.state.pendingFingerprint.isNotEmpty && mounted) {
-      final agreed = await _askTrust(
-          host, widget.state.pendingFingerprint, widget.state.fingerprintChanged);
+      final agreed = await _askTrust(host, port,
+          fingerprint: widget.state.pendingFingerprint,
+          previous: widget.state.previousFingerprint,
+          reason: widget.state.certReason);
       if (agreed) {
         await certs.trust(host, port, widget.state.pendingFingerprint);
         ok = await _tryConnect(host, port, nick, info.version);
@@ -224,34 +226,18 @@ class _LoginPageState extends State<LoginPage>
   ///
   /// 개인이 돌리는 서버는 대개 이렇다. 무조건 막으면 못 붙고, 무조건 넘기면 가짜
   /// 서버를 구분할 수 없다. 그래서 사람이 한 번 보고 정하고, 그 뒤로는 기억한다.
-  Future<bool> _askTrust(String host, String fingerprint, bool changed) async {
+  Future<bool> _askTrust(String host, int port,
+      {required String fingerprint,
+      required String previous,
+      required String reason}) async {
     final answer = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(changed ? '인증서가 달라졌습니다' : '처음 접속하는 서버입니다'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(changed
-                ? '$host의 인증서가 예전과 다릅니다.\n'
-                    '서버를 바꾼 것이 아니라면 위험합니다.'
-                : '$host은(는) 자체 서명 인증서를 씁니다.\n'
-                    '개인이 운영하는 서버는 대부분 이렇습니다.'),
-            const SizedBox(height: 12),
-            Text('인증서 지문', style: Theme.of(ctx).textTheme.labelMedium),
-            const SizedBox(height: 4),
-            SelectableText(fingerprint,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('이 서버 신뢰')),
-        ],
+      builder: (ctx) => TrustDialog(
+        host: host,
+        port: port,
+        fingerprint: fingerprint,
+        previous: previous,
+        reason: reason,
       ),
     );
     return answer ?? false;
@@ -452,6 +438,84 @@ class _LoginPageState extends State<LoginPage>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 인증서를 믿을지 묻는 창(A-015 2번) - **새 지문, 예전 지문, 바뀐 이유**를 같이 보인다.
+///
+/// 예전에는 새 지문만 보여서, 달라진 경우에도 무엇과 달라졌는지 대조할 수 없었다.
+/// 달라진 경우에는 「취소」가 큰 단추다(대충 누르면 안전한 쪽으로 가게).
+class TrustDialog extends StatelessWidget {
+  const TrustDialog({
+    super.key,
+    required this.host,
+    required this.port,
+    required this.fingerprint,
+    required this.previous,
+    required this.reason,
+  });
+
+  final String host;
+  final int port;
+  final String fingerprint;
+  final String previous;
+  final String reason;
+
+  bool get changed => previous.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Theme.of(context).textTheme.labelMedium;
+    const mono = TextStyle(fontFamily: 'monospace', fontSize: 11);
+    return AlertDialog(
+      title: Text(changed ? '인증서가 달라졌습니다' : '처음 접속하는 서버입니다'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(changed
+                ? '$host:$port의 인증서가 예전과 다릅니다.\n'
+                    '서버를 바꾼 것이 아니라면 누가 중간에 끼었을 수 있어 위험합니다.'
+                : '$host:$port 서버의 인증서를 확인할 수 없습니다.\n'
+                    '개인이 운영하는 서버는 대부분 자체 서명 인증서를 씁니다.'),
+            if (reason.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('이유: $reason'),
+            ],
+            const SizedBox(height: 12),
+            Text('새 지문(SHA-256)', style: label),
+            const SizedBox(height: 4),
+            SelectableText(fingerprint, style: mono),
+            if (changed) ...[
+              const SizedBox(height: 8),
+              Text('예전 지문', style: label),
+              const SizedBox(height: 4),
+              SelectableText(previous, style: mono),
+            ],
+            const SizedBox(height: 12),
+            const Text('서버 관리자에게 받은 지문과 같을 때만 신뢰하세요.'),
+          ],
+        ),
+      ),
+      actions: changed
+          ? [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('그래도 신뢰')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('취소')),
+            ]
+          : [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('취소')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('이 서버 신뢰')),
+            ],
     );
   }
 }

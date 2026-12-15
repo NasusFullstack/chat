@@ -90,6 +90,10 @@ class AppState extends ChangeNotifier {
   /// 처음 보는 인증서를 만났으면 그 지문(없으면 빈 값). 화면이 사람에게 물어본다
   String get pendingFingerprint => _client.pendingFingerprint;
 
+  /// 바뀐 경우 예전에 믿기로 한 지문, 그리고 못 믿은 이유(A-015 2번)
+  String get previousFingerprint => _client.previousFingerprint;
+  String get certReason => _client.certReason;
+
   /// 전에 믿기로 한 것과 달라졌는가
   bool get fingerprintChanged => _client.fingerprintChanged;
   /// 받은 것을 무슨 일로 읽을지 아는 쪽. IRC 면 `ChatSession`,

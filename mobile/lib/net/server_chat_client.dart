@@ -54,6 +54,12 @@ class ServerChatClient implements ChatLink {
   @override
   bool get fingerprintChanged => false;
 
+  @override
+  String get previousFingerprint => '';
+
+  @override
+  String get certReason => '';
+
   /// 일부러 끊는 중인가. 그 뒤에 오는 '끊겼다'는 사고가 아니다.
   bool _closing = false;
 
