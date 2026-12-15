@@ -133,8 +133,75 @@ except ValueError as e:
     crashed = str(e)
 check("이상한 조각 번호에도 예외가 안 남", not crashed, crashed)
 check("채팅으로도 안 샘", not [e for e in evs if isinstance(e, events.MessageReceived)], evs)
-check("parse_ctcp_avatar 가 조각 번호로 읽지 않음",
-      irc_protocol.parse_ctcp_avatar(f"\x01{irc_protocol.AVATAR_CTCP_TAG} t1 \u00b2/\u00b2 QUJD\x01")[1:3] == (1, 1))
+check("모양이 틀린 조각은 옛 형식 아이콘으로도 받지 않음(C-C03)",
+      irc_protocol.parse_ctcp_avatar(f"\x01{irc_protocol.AVATAR_CTCP_TAG} t1 \u00b2/\u00b2 QUJD\x01") is None)
+check("옛 형식(base64 하나)은 그대로 받음",
+      irc_protocol.parse_ctcp_avatar(f"\x01{irc_protocol.AVATAR_CTCP_TAG} QUJD\x01") == ("legacy", 1, 1, "QUJD"))
+
+print("\n[8-2] 같은 전송 번호에 총수가 다른 조각이 섞여도 터지지 않는가(C-C03)")
+s, sent, evs = new_session()
+tag = irc_protocol.AVATAR_CTCP_TAG
+try:
+    for frame in (f"\x01{tag} mix 1/2 QUJD\x01", f"\x01{tag} mix 3/3 QUJD\x01",
+                  f"\x01{tag} mix 2/3 QUJD\x01"):
+        s.handle_incoming(irc_protocol.parse_line(
+            f":mix!u@h " + irc_protocol.format_privmsg("#chan", frame)))
+    crashed = ""
+except KeyError as e:
+    crashed = repr(e)
+check("총수가 섞여도 KeyError 없음", not crashed, crashed)
+check("다 모이지 않은 것은 아이콘으로 안 씀", "mix" not in s.avatars, s.avatars.get("mix"))
+s, sent, evs = new_session()
+s.handle_incoming(irc_protocol.parse_line(
+    ":big!u@h " + irc_protocol.format_privmsg("#chan", f"\x01{tag} big 1/999 QUJD\x01")))
+check("조각 수가 터무니없으면(999) 모으지도 않음", not s.irc_avatar_chunks, s.irc_avatar_chunks)
+
+print("\n[8-3] VERSION 물음은 틀이 있을 때만, 같은 사람에게 3초에 한 번(C-C04)")
+s, sent, evs = new_session()
+s.handle_incoming(irc_protocol.parse_line(":두리!u@h PRIVMSG #chan :version"))
+said = [e.text for e in evs if isinstance(e, events.MessageReceived)]
+check("채팅으로 친 version 은 그냥 말로 보임", said == ["version"], said)
+check("채팅으로 친 version 에는 답하지 않음", not [x for x in sent if "NOTICE" in str(x)], sent)
+sent.clear()
+for who in ("두리", "두리", "세리"):
+    s.handle_incoming(irc_protocol.parse_line(f":{who}!u@h PRIVMSG me :\x01VERSION\x01"))
+replies = [str(x) for x in sent if "NOTICE" in str(x)]
+check("같은 사람이 연달아 물으면 한 번만, 다른 사람에게는 따로 답함",
+      len(replies) == 2 and "두리" in replies[0] and "세리" in replies[1], replies)
+
+print("\n[8-4] 남이 보낸 /me 가 보이고, 긴 /me 는 조각마다 틀을 씌움(C-C05)")
+from chat_core import commands as _commands  # noqa: E402
+s, sent, evs = new_session()
+s.handle_incoming(irc_protocol.parse_line(":두리!u@h PRIVMSG #chan :\x01ACTION 춤춘다\x01"))
+acts = [(e.kind, e.text) for e in evs if isinstance(e, events.MessageReceived)]
+check("남의 /me 가 행동으로 보임", acts == [("action", "춤춘다")], acts)
+sent.clear()
+s.protocol.send_chat(s, "#chan", _commands.format_action("가" * 300))
+frames = [irc_protocol.parse_line(str(x)).trailing for x in sent if str(x).startswith("PRIVMSG")]
+check(f"긴 /me 는 {len(frames)}조각 모두 \\x01ACTION …\\x01",
+      len(frames) >= 2 and all(f.startswith("\x01ACTION ") and f.endswith("\x01") for f in frames)
+      and all(len(irc_protocol.encode_line(irc_protocol.format_privmsg("#chan", f))) <= 512
+              for f in frames), [f[:12] + "…" + f[-3:] for f in frames])
+
+print("\n[8-5] 숫자 응답은 세 자리만, 긴 공지·귓속말은 보내지 않고 알림(C-C29·C-C23)")
+s, sent, evs = new_session()
+try:
+    s.handle_incoming(irc_protocol.parse_line(":irc.example 0401 me :이상한 숫자"))
+    s.handle_incoming(irc_protocol.parse_line(":irc.example " + "4" * 5000 + " me :아주 긴 숫자"))
+    crashed = ""
+except ValueError as e:
+    crashed = str(e)[:80]
+check("세 자리가 아닌 숫자 명령도 예외 없음", not crashed, crashed)
+sent.clear()
+evs.clear()
+s.protocol._cmd_msg(s, "#chan", "두리 " + "가" * 200)
+s.protocol._cmd_notice(s, "#chan", "나" * 200)
+errors = [e.text for e in evs if isinstance(e, events.CommandError)]
+check("한 줄을 넘는 귓속말·공지는 안 보내고 알림",
+      not [x for x in sent if str(x).startswith(("PRIVMSG", "NOTICE"))] and len(errors) == 2, (sent, errors))
+sent.clear()
+s.protocol._cmd_msg(s, "#chan", "두리 짧은 말")
+check("짧은 귓속말은 그대로 감", [str(x) for x in sent] == ["PRIVMSG 두리 :짧은 말"], sent)
 
 print("\n[9] 엄격한 서버(512에서 자름)와 실제 왕복")
 

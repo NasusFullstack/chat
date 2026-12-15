@@ -42,6 +42,10 @@ class ChatSession implements ChatPort {
 
   int _nickTries = 0;
 
+  /// VERSION 물음에 마지막으로 답한 때(사람마다). 같은 사람에게는 3초에 한 번만 답한다
+  /// (C-E09) - 연달아 물어 우리 답으로 서버 폭주 한도를 채우게 하면 우리가 끊긴다
+  final Map<String, DateTime> _versionReplied = {};
+
   /// 채널마다 지금 누가 있는가.
   final Map<String, Set<String>> members = {};
 
@@ -131,7 +135,10 @@ class ChatSession implements ChatPort {
       handler(this, msg);
       return;
     }
-    if (nickCollisionNumerics.contains(msg.command)) {
+    if (msg.command == '464' && myId.isEmpty) {
+      // 서버 비밀번호가 틀렸다 - 25초 기다릴 것 없이 바로 알린다(C-E28)
+      emit(const AuthFailed('서버 비밀번호를 확인해 주세요.'));
+    } else if (nickCollisionNumerics.contains(msg.command)) {
       _onNickCollision(this, msg);
     } else if (channelJoinErrorNumerics.contains(msg.command)) {
       emit(ChannelJoinFailed(
@@ -161,6 +168,7 @@ class ChatSession implements ChatPort {
     rplEndOfNames: _onEndOfNames,
     'JOIN': _onJoin,
     'PART': _onPart,
+    'KICK': _onKick,
     'QUIT': _onQuit,
     'NICK': _onNick,
     'PRIVMSG': _onPrivmsg,
@@ -182,7 +190,9 @@ class ChatSession implements ChatPort {
   static void _onNickCollision(ChatSession s, IrcMessage msg) {
     s._nickTries += 1;
     if (s._nickTries > maxNickRetries) {
-      s.emit(SystemNotice('', '닉네임을 정하지 못했습니다: ${msg.trailing}'));
+      final reason = '닉네임을 정하지 못했습니다: ${msg.trailing}';
+      // 아직 들어가기 전이면 로그인 실패다 - 기다리는 쪽을 바로 깨운다(C-E28)
+      s.emit(s.myId.isEmpty ? AuthFailed(reason) : SystemNotice('', reason));
       return;
     }
     s.wantedNick = '${s.wantedNick}_';
@@ -234,6 +244,23 @@ class ChatSession implements ChatPort {
     }
   }
 
+  /// 강제 퇴장(C-E21, PC `_on_kick` 과 같게). 나면 그 방을 나온 것으로, 남이면 목록에서 뺀다
+  static void _onKick(ChatSession s, IrcMessage msg) {
+    if (msg.params.length < 2) return;
+    final channel = msg.params.first;
+    final target = msg.params[1];
+    final reason = msg.params.length > 2 ? msg.trailing : '';
+    s._removeMember(channel, target);
+    s.emit(SystemNotice(channel,
+        '$target님이 내보내졌습니다${reason.isEmpty ? '' : ' ($reason)'}.', hasTime: true));
+    if (target == s.myId) {
+      s.members.remove(channel);
+      s._namesBuffer.remove(channel);
+      if (s.activeChannel == channel) s.activeChannel = '';
+      s.emit(ChannelLeft(channel));
+    }
+  }
+
   static void _onQuit(ChatSession s, IrcMessage msg) {
     // QUIT은 채널 정보가 없다. 그 사람이 있던 **모든 채널**에 반영해야 한다
     final nick = msg.sourceNick;
@@ -271,7 +298,17 @@ class ChatSession implements ChatPort {
     if (isVersionRequest(text)) {
       // "무슨 프로그램 쓰세요?" - 답해야 상대 화면에 춥채팅 + 폰으로 보인다.
       // 사람에게는 아무것도 안 보여준다(기계끼리 주고받는 것이다)
-      s.send(formatVersionReply(msg.sourceNick, ourClientVersion(s.appVersion)));
+      final who = msg.sourceNick;
+      final now = DateTime.now();
+      final last = s._versionReplied[who];
+      if (who.isEmpty || (last != null && now.difference(last).inMilliseconds < 3000)) {
+        return;
+      }
+      if (s._versionReplied.length > 200) {
+        s._versionReplied.removeWhere((_, at) => now.difference(at).inSeconds >= 3);
+      }
+      s._versionReplied[who] = now;
+      s.send(formatVersionReply(who, ourClientVersion(s.appVersion)));
       return;
     }
     if (isCtcpFrame(text)) {

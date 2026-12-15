@@ -188,6 +188,10 @@ class IrcClient implements ChatLink {
   }
 
   // ------------------------------------------------------------------
+  /// 줄 끝 없이 이만큼 넘게 쌓이면 끊는다(C-E06, PC 는 A40·H-A10). IRC 한 줄은 512바이트,
+  /// IRCv3 꼬리표를 붙여도 8KB 남짓이다 - 끝없이 오는 줄로 폰 메모리가 차지 않게
+  static const int maxLineBytes = 16384;
+
   void _onBytes(List<int> chunk) {
     _buffer.addAll(chunk);
     while (true) {
@@ -205,7 +209,16 @@ class IrcClient implements ChatLink {
       // 서버가 UTF-8이 아닌 글자를 섞어 보내도 연결이 끊기면 안 된다
       _lines.add(utf8.decode(raw, allowMalformed: true));
     }
+    if (_buffer.length > maxLineBytes) {
+      _buffer.clear();
+      lastError = '서버가 보낸 한 줄이 너무 깁니다.';
+      _state.add(LinkState.failed);
+      unawaited(close());
+    }
   }
+
+  /// 시험용: 받은 바이트를 그대로 넣어 본다(소켓 없이 줄 나누기·상한을 본다)
+  void feedForTest(List<int> chunk) => _onBytes(chunk);
 
   int _findLineEnd() {
     for (var i = 0; i < _buffer.length; i++) {

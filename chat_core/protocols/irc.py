@@ -16,6 +16,8 @@ from chat_core.protocols.common_commands import CommonCommands
 # 아직 다 안 온 아이콘 전송을 몇 건까지 들고 있을지. 조각이 유실되면 그 전송은 영영
 # 완성되지 않으므로, 상한 없이 두면 조용히 메모리가 쌓임
 MAX_PENDING_AVATARS = 32
+# 아이콘 한 장을 나눈 조각 수 상한(2000자 / 300자 = 7조각이면 충분하다, C-C03)
+MAX_AVATAR_PARTS = 16
 
 INFO_NUMERICS = {
     "301",  # RPL_AWAY - 상대가 자리비움
@@ -78,7 +80,14 @@ class IrcProtocol(CommonCommands):
         걸린다). 그래서 보낸 사람 화면에도 나눈 그대로 보여준다 - 남들이 보는 것과 같아야
         "왜 잘렸지?"를 서로 확인할 수 있다.
         """
-        pieces = irc_protocol.split_message(text)
+        kind, body = commands.classify_message(text)
+        if kind == commands.KIND_ACTION:
+            # /me 는 틀(\x01ACTION …\x01)째로 나누면 조각마다 틀이 깨진다 - 몸통을 나눈 뒤
+            # 조각마다 틀을 씌운다(C-C05, 12-16)
+            limit = irc_protocol.MAX_MESSAGE_BYTES - len(commands.format_action("").encode("utf-8"))
+            pieces = [commands.format_action(p) for p in irc_protocol.split_message(body, limit)]
+        else:
+            pieces = irc_protocol.split_message(text)
         if len(pieces) > irc_protocol.MAX_MESSAGE_LINES:
             session.emit(events.CommandError(
                 f"메시지가 너무 깁니다. {irc_protocol.MAX_MESSAGE_LINES}줄 이내로 나눠 보내주세요"
@@ -152,6 +161,10 @@ class IrcProtocol(CommonCommands):
         if not args:
             session.emit(events.CommandError(f"사용법: {commands.NOTICE.usage}"))
             return
+        if len(irc_protocol.encode_line(irc_protocol.format_notice(channel, args))) > 512:
+            # 서버가 512바이트에서 잘라 버린다 - 내 화면엔 다 보이는데 남은 앞부분만 받는다(C-C23)
+            session.emit(events.CommandError("공지가 너무 깁니다. 나눠서 보내 주세요."))
+            return
         session.transport(irc_protocol.format_notice(channel, args))
         # NOTICE는 서버가 나에게 되돌려주지 않으므로 내 화면에도 직접 남김
         session.emit(events.SystemNotice(channel, f"[공지 보냄] {args}"))
@@ -160,6 +173,9 @@ class IrcProtocol(CommonCommands):
         nick, _, text = args.partition(" ")
         if not nick or not text.strip():
             session.emit(events.CommandError(f"사용법: {commands.MSG.usage}"))
+            return
+        if len(irc_protocol.encode_line(irc_protocol.format_privmsg(nick, text.strip()))) > 512:
+            session.emit(events.CommandError("귓속말이 너무 깁니다. 나눠서 보내 주세요."))
             return
         session.transport(irc_protocol.format_privmsg(nick, text.strip()))
         session.emit(events.SystemNotice(channel, f"{nick}님에게 귓속말: {text.strip()}"))
@@ -240,7 +256,9 @@ class IrcProtocol(CommonCommands):
         if command in INFO_NUMERICS:
             return True
         # isascii(): '²' 처럼 isdigit() 만 통과하고 int() 는 못 읽는 글자를 거른다
-        return command.isascii() and command.isdigit() and 400 <= int(command) <= 599
+        # 세 자리만 본다(C-C29) - 아주 긴 숫자 줄은 int() 가 ValueError 를 낸다
+        return (len(command) == 3 and command.isascii() and command.isdigit()
+                and "400" <= command <= "599")
 
     @staticmethod
     def _numeric_text(msg) -> str:
@@ -498,10 +516,15 @@ class IrcProtocol(CommonCommands):
         if irc_protocol.is_ctcp_version_request(text):
             # 남이 우리에게 "무슨 프로그램 쓰냐"고 물어온 것 - 예의상 답한다.
             # (이 답이 있어야 우리 사용자끼리도 서로를 알아본다)
-            session.transport(
-                irc_protocol.format_ctcp_version_reply(sender, constants.our_client_version()))
+            # **같은 사람에게는 3초에 한 번만**(C-C04, 12-16) - 연달아 물어 우리 답으로 서버
+            # 폭주 한도를 채우게 하면 우리가 끊긴다. 다른 사람의 물음은 따로 센다
+            if self._version_reply_allowed(sender):
+                session.transport(
+                    irc_protocol.format_ctcp_version_reply(sender, constants.our_client_version()))
             return
-        if irc_protocol.is_ctcp_frame(text):
+        if (irc_protocol.is_ctcp_frame(text)
+                and commands.classify_message(text)[0] != commands.KIND_ACTION):
+            # (/me 는 틀로 시작해도 사람 말이다 - 숨기지 않고 아래에서 보여 준다, C-C05)
             # 우리끼리 쓰는 숨김 프레임은 채팅으로 표시하거나 기록에 남기지 않음.
             # 해석에 실패해도 여기서 끝내는 게 중요함 - 서버가 512바이트에서 잘라버린
             # 프레임을 그냥 흘려보내면 잘린 base64 쓰레기가 채널에 그대로 뜬다
@@ -528,6 +551,25 @@ class IrcProtocol(CommonCommands):
             channel = self._names_key(session, target)
             session.deliver_message(channel, sender, text, mine=False, ts=ts,
                                     record_history=channel in session.joined_channels)
+
+    VERSION_REPLY_GAP_SEC = 3.0
+
+    def _version_reply_allowed(self, sender: str) -> bool:
+        """이 사람에게 지금 VERSION 답을 보내도 되는가(전략 객체는 세션마다 하나다)."""
+        if not sender:
+            return False
+        now = time.monotonic()
+        replied = getattr(self, "_version_replied", None)
+        if replied is None:
+            replied = self._version_replied = {}
+        if now < replied.get(sender, float("-inf")):
+            return False
+        if len(replied) > 200:
+            # 오래 묻지 않은 사람은 잊는다(끝없이 쌓이지 않게)
+            for nick in [n for n, until in replied.items() if until <= now]:
+                del replied[nick]
+        replied[sender] = now + self.VERSION_REPLY_GAP_SEC
+        return True
 
     @staticmethod
     def _handle_battle_notice(session, sender: str, target: str, text: str):
@@ -557,16 +599,23 @@ class IrcProtocol(CommonCommands):
         parsed = irc_protocol.parse_ctcp_avatar(text)
         if parsed is None:
             return  # 잘렸거나 우리가 모르는 CTCP - 조용히 버림(채팅으로 새면 안 됨)
+        transfer_id, index, total, chunk = parsed
+        # 크기를 먼저 본다(C-C03, 12-16). 우리 앱은 300자씩 최대 7조각(2000자)만 보낸다
+        if not sender or total > MAX_AVATAR_PARTS or len(chunk) > self.avatar_limit:
+            return
+        if total > 1 and (not chunk or len(chunk) > irc_protocol.AVATAR_CHUNK_PAYLOAD):
+            return
         # 이 프레임은 우리 클라이언트만 보낸다. 즉 **한 줄도 안 물어보고** 상대가 춥채팅인
         # 것을 알 수 있다 - 물어보기가 막힌 서버에서도 우리끼리는 서로 알아본다
         if sender not in session.client_versions:
             session.apply_client_version(sender, constants.our_client_version())
-        transfer_id, index, total, chunk = parsed
         if total == 1:
             session.apply_avatar(sender, chunk)
             return
 
-        key = (sender, transfer_id)
+        # 총수까지 열쇠에 넣는다 - 같은 전송 번호에 총수가 다른 조각이 섞이면 예전엔 빈
+        # 번호를 꺼내다 KeyError 가 났다(남이 보낸 한 줄로 받는 쪽 처리가 터짐)
+        key = (sender, transfer_id, total)
         parts = session.irc_avatar_chunks.setdefault(key, {})
         parts[index] = chunk
         if len(parts) < total:
@@ -576,7 +625,9 @@ class IrcProtocol(CommonCommands):
                 session.irc_avatar_chunks.pop(oldest, None)
             return
         session.irc_avatar_chunks.pop(key, None)
-        session.apply_avatar(sender, "".join(parts[i] for i in range(1, total + 1)))
+        joined = "".join(parts[i] for i in range(1, total + 1))
+        if len(joined) <= self.avatar_limit:
+            session.apply_avatar(sender, joined)
 
     def _on_notice(self, session, msg):
         version = irc_protocol.parse_ctcp_version_reply(msg.trailing)

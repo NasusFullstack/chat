@@ -62,11 +62,19 @@ TEXTS_TO_SPLIT = [
     "a" * 1000,                       # 띄어쓰기 없는 영문
     "짧은앞부분 " + "나" * 300,       # 앞에만 띄어쓰기
     "영문 and 한글 섞인 글 " * 40,
+    # 4바이트 글자(그림 문자)가 경계에 걸린다 - 모바일(UTF-16)은 반쪽으로 자르면 깨진다(C-E08)
+    "가" * 121 + "ab" + "\U0001F600" * 20,
+    # 이모티콘 표시가 경계에 걸린다 - 표시 앞에서 잘라야 한다(C-C22)
+    "가" * 110 + "\ue000https://jsserv.pdlab.kr/files/0123456789abcdef01234567/x.png\ue001 끝",
 ]
 
 CHANNEL_NAMES = ["일반", "#일반", "  개발  ", "&로컬", "+모드", "!느낌표", "", "   "]
 
 FRAME_TEXTS = ["\x01VERSION\x01", "\x01잘린것", "보통 글", "", " \x01앞에공백"]
+
+# 「무슨 프로그램 쓰세요?」 물음인가 - 틀 없이 친 "version" 은 사람 말이다(C-C04·C-E09)
+VERSION_TEXTS = ["\x01VERSION\x01", "\x01version\x01", "\x01VERSION", "VERSION", "version",
+                 " \x01VERSION\x01", "\x01VERSIONS\x01"]
 
 
 def dump() -> dict:
@@ -75,6 +83,7 @@ def dump() -> dict:
         "split": [],
         "normalize_channel": [],
         "is_ctcp_frame": [],
+        "is_version_request": [],
         "names_reply": [],
         "constants": {
             "MAX_MESSAGE_BYTES": irc_protocol.MAX_MESSAGE_BYTES,
@@ -123,6 +132,10 @@ def dump() -> dict:
     for text in FRAME_TEXTS:
         cases["is_ctcp_frame"].append(
             {"text": text, "out": irc_protocol.is_ctcp_frame(text)})
+
+    for text in VERSION_TEXTS:
+        cases["is_version_request"].append(
+            {"text": text, "out": irc_protocol.is_ctcp_version_request(text)})
 
     for line in LINES:
         msg = irc_protocol.parse_line(line)

@@ -10,6 +10,8 @@ library;
 
 import 'dart:convert';
 
+import 'emoji.dart' show emojiOpen, emojiClose;
+
 const String rplWelcome = '001';
 const String errErroneusNickname = '432';
 const String errNicknameInUse = '433';
@@ -168,10 +170,22 @@ List<String> splitMessage(String text, {int limit = maxMessageBytes}) {
         cut += 1;
       }
     }
+    // 그림 문자(UTF-16 두 칸)를 반으로 자르지 않는다(C-E08). 반쪽은 utf8 로 바꿀 때
+    // '?'(3바이트)가 되어 한도 안에 들어가 보이지만, 받는 쪽 두 줄 모두에서 글자가 깨진다
+    if (cut > 1 && cut < rest.length && _isHighSurrogate(rest.codeUnitAt(cut - 1))) {
+      cut -= 1;
+    }
     final space = rest.substring(0, cut + 1 > rest.length ? rest.length : cut + 1)
         .lastIndexOf(' ', cut);
     if (space > 0 && space > cut ~/ 2) {
       cut = space;
+    }
+    // 이모티콘 표시(여는 글자·주소·닫는 글자) 한가운데서 자르지 않는다(PC C-C22 와 같은
+    // 규칙) - 표시 앞에서 자르고 표시는 다음 줄로. 표시가 맨 앞에서 시작하면 예전처럼 자른다
+    final opened = rest.lastIndexOf(emojiOpen, cut - 1);
+    if (opened > 0) {
+      final closed = rest.indexOf(emojiClose, opened);
+      if (closed < 0 || closed >= cut) cut = opened;
     }
     pieces.add(_take(rest, cut).replaceAll(RegExp(r'\s+$'), ''));
     rest = rest.substring(cut).replaceAll(RegExp(r'^\s+'), '');
@@ -180,6 +194,8 @@ List<String> splitMessage(String text, {int limit = maxMessageBytes}) {
 }
 
 int _bytes(String text) => utf8.encode(text).length;
+
+bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
 
 String _take(String text, int count) =>
     text.substring(0, count > text.length ? text.length : count);
@@ -206,8 +222,20 @@ String normalizeChannel(String name) {
 ///
 /// 답을 해야 PC 앱의 참여자 목록에 **춥채팅 배지 + 폰 표시**가 같이 뜬다.
 /// 안 하면 '모르는 프로그램'으로 남는다.
-bool isVersionRequest(String text) =>
-    text.replaceAll(ctcpDelim, '').trim().toUpperCase() == 'VERSION';
+///
+/// **CTCP 틀(\x01)로 시작할 때만** 묻는 말이다(C-E09, PC C-C04 와 같은 규칙). 예전엔 틀을
+/// 지우고 봐서, 사람이 채팅에 "version" 이라고만 쳐도 그 줄이 사라지고 모두의 앱이 답했다.
+bool isVersionRequest(String text) {
+  if (!text.startsWith(ctcpDelim)) return false;
+  var inner = text;
+  while (inner.startsWith(ctcpDelim)) {
+    inner = inner.substring(ctcpDelim.length);
+  }
+  while (inner.endsWith(ctcpDelim)) {
+    inner = inner.substring(0, inner.length - ctcpDelim.length);
+  }
+  return inner.trim().toUpperCase() == 'VERSION';
+}
 
 /// 그 물음에 대한 답 한 줄.
 ///

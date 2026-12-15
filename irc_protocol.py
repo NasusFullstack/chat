@@ -122,6 +122,12 @@ MAX_MESSAGE_BYTES = 380
 MAX_MESSAGE_LINES = 8
 
 
+# 이모티콘 표시 글자(chat_core.commands.EMOJI_OPEN·EMOJI_CLOSE 와 같은 값). 이 파일은 코어보다
+# 아래 층이라 거기서 가져오지 않는다
+_EMOJI_OPEN = "\ue000"
+_EMOJI_CLOSE = "\ue001"
+
+
 def split_message(text: str, limit: int = MAX_MESSAGE_BYTES) -> list:
     """긴 글을 IRC 한 줄에 들어갈 크기로 나눈다.
 
@@ -146,6 +152,12 @@ def split_message(text: str, limit: int = MAX_MESSAGE_BYTES) -> list:
         space = rest.rfind(" ", 1, cut + 1)
         if space > cut // 2:          # 너무 앞에서 끊기지 않을 때만 띄어쓰기를 쓴다
             cut = space
+        # 이모티콘 표시(여는 글자·주소·닫는 글자) 한가운데서 자르면 받는 쪽에 주소 글자가
+        # 그대로 보인다(C-C22, 12-16). 표시 앞에서 자르고 표시는 다음 줄로 넘긴다.
+        # 표시 하나가 한 줄보다 길면(맨 앞에서 시작) 어쩔 수 없이 예전처럼 자른다
+        opened = rest.rfind(_EMOJI_OPEN, 0, cut)
+        if opened > 0 and rest.find(_EMOJI_CLOSE, opened, cut) < 0:
+            cut = opened
         pieces.append(rest[:cut].rstrip())
         rest = rest[cut:].lstrip()
     return [piece for piece in pieces if piece]
@@ -291,7 +303,10 @@ def format_ctcp_version_reply(nick: str, version: str) -> str:
 
 
 def is_ctcp_version_request(text: str) -> bool:
-    return text.strip(CTCP_DELIM).strip().upper() == VERSION_CTCP_TAG
+    # **CTCP 틀(\x01)로 시작할 때만** 묻는 말이다(C-C04, 12-16). 예전엔 틀을 벗겨 보고
+    # 판단해서, 사람이 채팅에 "version" 이라고만 쳐도 그 줄이 사라지고 모두의 앱이 답을 보냈다
+    return (text.startswith(CTCP_DELIM)
+            and text.strip(CTCP_DELIM).strip().upper() == VERSION_CTCP_TAG)
 
 
 def parse_ctcp_version_reply(text: str) -> str | None:
@@ -351,10 +366,14 @@ def parse_ctcp_avatar(text: str) -> tuple[str, int, int, str] | None:
         index_text, _, total_text = parts[1].partition("/")
         # isascii() 도 본다: isdigit() 는 '²' 같은 글자도 숫자로 치는데 int() 는 그걸
         # 못 읽고 ValueError 를 낸다 - 남이 보낸 한 줄로 받는 쪽 처리가 터지면 안 된다
-        if (index_text.isascii() and index_text.isdigit()
+        if (parts[0] and len(index_text) <= 3 and len(total_text) <= 3
+                and index_text.isascii() and index_text.isdigit()
                 and total_text.isascii() and total_text.isdigit()):
             index, total = int(index_text), int(total_text)
             if 1 <= index <= total:
                 return parts[0], index, total, parts[2]
+    if len(parts) != 1:
+        # 띄어쓰기가 든 몸통은 옛 형식(base64 하나)이 아니다 - 깨진 조각을 아이콘으로 쓰지 않는다(C-C03)
+        return None
     # 구버전 형식: 조각 정보 없이 base64만 들어있음
     return "legacy", 1, 1, body

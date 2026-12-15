@@ -93,7 +93,8 @@ String formatRoomNotice(String room) => '$ctcpDelim$battleTag ROOM $room$ctcpDel
 
 /// 채널에서 받은 한 줄에서 방 번호를 꺼낸다. 우리 것이 아니면 빈 글자.
 String parseRoomNotice(String text) {
-  if (text.isEmpty || !text.startsWith(ctcpDelim) || !text.endsWith(ctcpDelim)) {
+  // "\x01" 한 글자면 시작과 끝이 같은 글자라 아래 substring 이 RangeError 를 냈다(C-E07)
+  if (text.length < 2 || !text.startsWith(ctcpDelim) || !text.endsWith(ctcpDelim)) {
     return '';
   }
   final inner = text.substring(1, text.length - 1).trim();
