@@ -161,6 +161,29 @@ w7._handle_back_to_login()
 app.processEvents()
 checks.append(("로그아웃하면 이전 오류 문구가 지워짐", w7.login_page.status_label.text() == ""))
 
+# ===== 8) 접속 대상을 바꾸면 비밀번호 칸을 비운다(F05·A42) =====
+w8, _ = make_window()
+fill(w8, "127.0.0.1", 17667, "u8", "secret8")
+w8.login_page.host_input.setText("127.0.0.2")        # 프로그램이 채움 - 그대로
+checks.append(("프로그램이 주소를 채울 때는 비밀번호를 그대로 둔다",
+               w8.login_page.pw_input.text() == "secret8"))
+w8.login_page.host_input.textEdited.emit("other.example")   # 사람이 고침
+checks.append(("사람이 주소를 바꾸면 비밀번호 칸이 빈다", w8.login_page.pw_input.text() == ""))
+w8.login_page.pw_input.setText("secret8")
+w8._pending_password = "secret8"
+w8._handle_back_to_login()
+app.processEvents()
+checks.append(("로그아웃하면 메모리의 비밀번호는 비운다", w8._pending_password == ""))
+
+# ===== 9) 붙는 중이면 자동 로그인을 또 보내지 않는다(A35) =====
+w9, _ = make_window()
+sent9 = []
+w9._handle_login_submit = lambda mode: sent9.append(mode)
+w9._connecting = True
+w9._maybe_auto_login()
+checks.append(("붙는 중에는 자동 로그인을 겹쳐 보내지 않는다", sent9 == []))
+w9._connecting = False
+
 print("\n=== 검증 결과 (상황별 안내/오류 문구) ===")
 all_ok = True
 for name, ok in checks:

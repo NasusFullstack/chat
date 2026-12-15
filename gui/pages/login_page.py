@@ -106,6 +106,13 @@ class LoginPage(QWidget):
         self.pw_input = QLineEdit()
         self.pw_input.setPlaceholderText("비밀번호")
         self.pw_input.setEchoMode(QLineEdit.EchoMode.Password)
+        # 접속 대상(주소·포트·인증서·종류·암호화)을 사람이 바꾸면 비밀번호 칸을 비운다.
+        # 안 그러면 A 서버 비밀번호가 B 서버로 나간다(F05·A42). 프로그램이 채울 때
+        # (지난 접속 복원)는 textEdited 가 안 나와서 그대로다
+        for field in (self.host_input, self.port_input, self.cert_input):
+            field.textEdited.connect(self.pw_input.clear)
+        self.protocol_combo.currentIndexChanged.connect(self.pw_input.clear)
+        self.ssl_checkbox.clicked.connect(self.pw_input.clear)
         # 아이디/비밀번호 칸에서 Enter로 바로 로그인
         self.pw_input.returnPressed.connect(lambda: self.on_submit("login"))
         self.user_input.returnPressed.connect(lambda: self.on_submit("login"))
@@ -273,6 +280,7 @@ class LoginPage(QWidget):
             self.server_combo.blockSignals(False)
             return
         if data:
+            self.pw_input.clear()
             self.host_input.setText(data["host"])
             self.port_input.setText(str(data["port"]))
             self.cert_input.setText(data.get("cert_path", ""))

@@ -486,7 +486,14 @@ class MainWindow(QMainWindow):
         여기서는 그걸 그대로 제출하기만 하면 됨"""
         if self._auto_login_suppressed:
             return  # 사용자가 직접 로그아웃해서 돌아온 경우 - 다시 자동으로 들어가면 계정을 못 바꿈
+        # 그 사이 사람이 직접 로그인을 눌렀거나 화면을 떠났으면 겹쳐 보내지 않는다(A35)
+        if self._connecting or self.current_page() is not self.login_page:
+            return
         prefs = login_prefs.load()
+        if not availability.protocol_enabled(prefs.get("protocol") or "irc"):
+            # 지난 접속이 막힌 쪽이면 로그인 화면이 이미 이유를 띄웠다. 여기서 빈 칸을
+            # 제출하면 그 안내가 "입력하세요"로 덮였다(A35·F14 U-13)
+            return
         # password는 필수로 안 봄 - IRC는 비밀번호 없이 접속하는 게 보통이라(NickServ
         # 비번은 선택), 빈 비밀번호를 요구하면 IRC 자동로그인이 항상 조용히 안 걸림
         if prefs.get("auto_login") and prefs.get("user_id"):
@@ -1035,6 +1042,11 @@ class MainWindow(QMainWindow):
         self._rebuild_relay()
         self.chat_page.reset()
         self._probe_ctl.reset()   # 서버가 바뀌면 사람도 프로그램도 다른 세상이다
+        # 메모리에 남은 비밀번호·채널 열쇠는 비운다(다음 계정으로 새지 않게 - F05·A42).
+        # 로그인 칸의 비밀번호는 둔다(같은 서버에 다시 들어가기 편하게). 주소·포트·종류를
+        # 바꾸면 그때 칸이 비워진다(login_page)
+        self._pending_password = ""
+        self.channel_page.key_input.clear()
         self.login_page.show_status("")
         self.stack.setCurrentWidget(self.login_page)
     # ---------------- 도메인 이벤트 -> 화면 ----------------
