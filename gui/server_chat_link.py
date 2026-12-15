@@ -125,10 +125,10 @@ class ServerChatLink(QObject):
 
     def _on_text(self, text: str):
         self.last_rx_at = time.time()
-        self._recent.append(text)
+        self._recent.append(text[:200])      # 진단용 - 긴 줄을 통째로 쥐고 있지 않게(A40)
         try:
             message = json.loads(text)
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except (ValueError, RecursionError):
             return                       # 읽을 수 없는 줄은 조용히 버린다
         if isinstance(message, dict):
             self.message_received.emit(message)

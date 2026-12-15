@@ -138,6 +138,23 @@ _probe._on_encrypted()
 check(f"인증서를 못 읽으면 실패로 알린다({_failed})", bool(_failed) and not _untrusted, _failed)
 
 
+# ---------- 5-2) 줄 끝 없이 끝없이 오면 끊는다 / dict 아닌 JSON 은 버린다(A40) ----------
+import gui.network as _netmod  # noqa: E402
+
+_big = ChatClient()
+_fails = []
+_got_msgs = []
+_big.connection_failed.connect(_fails.append)
+_big.message_received.connect(_got_msgs.append)
+_big._mode = "custom"
+_big._buffer = b"x" * (_netmod.MAX_PENDING_LINE_BYTES + 1)
+_big.readAll = lambda: b""
+_big._on_ready_read()
+check("줄 끝 없이 상한을 넘으면 끊고 알린다", _fails and _big._buffer == b"", _fails)
+_big._buffer = b'[1, 2]\n"text"\n{"type": "ok"}\n'
+_big._process_custom_buffer()
+check("dict 아닌 JSON 줄은 버린다", _got_msgs == [{"type": "ok"}], _got_msgs)
+
 # ---------- 6) 저장하는 비밀번호를 그대로 두지 않는가 ----------
 import json  # noqa: E402
 

@@ -5,6 +5,8 @@ from collections import deque
 
 # 사고 직전에 서버가 뭘 보냈는지 알아보려고 남겨두는 줄 수
 RECENT_LINE_COUNT = 40
+# 줄 끝 없이 이만큼 쌓이면 끊는다(A40). 아바타 조각·서버 채팅 줄도 이보다 훨씬 작다
+MAX_PENDING_LINE_BYTES = 4 * 1024 * 1024
 
 from PySide6.QtCore import Signal
 from PySide6.QtCore import QCryptographicHash
@@ -121,6 +123,13 @@ class ChatClient(QSslSocket):
         # "얼마나 조용했는가"가 연결이 살아 있는지 판단하는 유일한 근거다
         self.last_rx_at = time.time()
         self._buffer += bytes(self.readAll())
+        if len(self._buffer) > MAX_PENDING_LINE_BYTES and b"\n" not in self._buffer:
+            # 줄 끝 없이 계속 오는 것은 정상 서버가 아니다. 메모리만 끝없이 먹으므로
+            # 끊는다(A40 고쳐서 - 정상 IRC 줄은 512바이트, 자체 서버의 기록 묶음 줄도 이보다 훨씬 작다)
+            self._buffer = b""
+            self.abort()
+            self.connection_failed.emit("서버가 보낸 한 줄이 너무 깁니다.")
+            return
         if self._mode == "irc":
             self._process_irc_buffer()
         else:
@@ -133,9 +142,10 @@ class ChatClient(QSslSocket):
                 continue
             try:
                 msg = json.loads(line.decode("utf-8"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
+            except (ValueError, RecursionError):
                 continue
-            self.message_received.emit(msg)
+            if isinstance(msg, dict):       # 받는 쪽은 dict 만 안다(A40)
+                self.message_received.emit(msg)
 
     def _process_irc_buffer(self):
         while b"\n" in self._buffer:
