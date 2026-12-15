@@ -78,8 +78,6 @@ CLIENT_SPECS = [
                "https://thelounge.chat/favicon.ico"),
     ClientSpec("kiwi", "Kiwi IRC", r"kiwi", "K", "#42b3a5",
                "https://kiwiirc.com/favicon.ico"),
-    ClientSpec("irccloud", "IRCCloud", r"irccloud", "C", "#1a86e0",
-               "https://www.irccloud.com/favicon.ico"),
     ClientSpec("konversation", "Konversation", r"konversation", "K", "#1d99f3",
                "https://konversation.kde.org/favicon.ico"),
     ClientSpec("kvirc", "KVIrc", r"kvirc", "K", "#c0392b",
@@ -91,7 +89,6 @@ CLIENT_SPECS = [
 
     # 로고 주소를 못 구한 것들 - 글자 배지로 나온다(주소를 알게 되면 한 줄만 채우면 됨)
     ClientSpec("textual", "Textual", r"textual", "T", "#4f8ef7"),
-    ClientSpec("quassel", "Quassel", r"quassel", "Q", "#8a6fbf"),
     ClientSpec("halloy", "Halloy", r"halloy", "h", "#e6a44b"),
 
     # --- 휴대폰에서 쓰는 것들: 로고 대신 휴대폰 모양 (어디서 접속했는지가 더 중요) ---
@@ -112,6 +109,11 @@ CLIENT_SPECS = [
     ClientSpec("atomic", "Atomic (iOS)", r"\batomic\b", "A", "#4a90d9", shape="phone"),
     ClientSpec("irccloud_mobile", "IRCCloud (모바일)", r"irccloud.*(android|ios|iphone|mobile)",
                "C", "#1a86e0", "https://www.irccloud.com/favicon.ico", shape="phone"),
+    # 일반판은 휴대폰판 **뒤에** 둔다(C-C12) - 앞에 있으면 "IRCCloud … Android"·"Quasseldroid"가
+    # 일반판으로 먼저 잡혀 휴대폰 표시가 안 떴다
+    ClientSpec("irccloud", "IRCCloud", r"irccloud", "C", "#1a86e0",
+               "https://www.irccloud.com/favicon.ico"),
+    ClientSpec("quassel", "Quassel", r"quassel", "Q", "#8a6fbf"),
 
     # --- 사람이 아닌 것들: 서비스/봇은 로봇 모양으로 묶는다 ---
     # (종류가 많고 저마다 로고를 구하기 어렵다. 사람인지 아닌지가 먼저 보이는 게 중요)

@@ -23,6 +23,8 @@
 묻지 않는다**(CTCP VERSION을 아껴 묻는 것과 같은 이유).
 """
 import json
+import shutil
+import tempfile
 import os
 
 from PySide6.QtCore import QByteArray, QObject, QTimer, QUrl, Signal
@@ -52,19 +54,53 @@ def load_tokens() -> dict[str, str]:
 
 
 def save_token(who: str, token: str):
-    """표를 잃으면 내 얼굴을 내가 못 고치게 되므로 반드시 남긴다."""
+    """표를 잃으면 내 얼굴을 내가 못 고치게 되므로 반드시 남긴다.
+
+    A-015 12번 뒤로는 표를 잃으면 관리자가 풀어 줘야 한다. 그래서(C-C20, 12-16)
+    - 있는 파일을 **못 읽으면 덮지 않는다**(잠깐 잠긴 파일을 빈 것으로 보고 새 표 하나만 적으면
+      다른 서버·이름의 표가 다 사라진다). 깨진 파일은 옆에 `.broken` 으로 남기고 새로 쓴다
+    - 임시 파일에 다 쓴 뒤 바꿔 끼운다(쓰다가 꺼져도 반쯤 쓴 파일이 남지 않게)
+    """
     if not who or not token:
         return
-    tokens = load_tokens()
+    try:
+        with open(TOKEN_FILE, encoding="utf-8") as fp:
+            tokens = json.load(fp)
+        if not isinstance(tokens, dict):
+            raise ValueError("표 파일 모양이 아님")
+    except FileNotFoundError:
+        tokens = {}
+    except (ValueError, RecursionError):
+        try:
+            shutil.copyfile(TOKEN_FILE, TOKEN_FILE + ".broken")
+        except OSError:
+            return              # 깨진 원본을 남기지 못하면 덮지 않는다
+        tokens = {}
+    except OSError:
+        return                  # 지금은 못 읽는다(잠김 등) - 다음에 다시 받으면 그때 적는다
     if tokens.get(who) == token:
         return
     tokens[who] = token
+    folder = os.path.dirname(os.path.abspath(TOKEN_FILE))
+    temp = ""
     try:
-        os.makedirs(os.path.dirname(TOKEN_FILE), exist_ok=True)
-        with open(TOKEN_FILE, "w", encoding="utf-8") as fp:
+        os.makedirs(folder, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder,
+                                         suffix=".tmp", delete=False) as fp:
+            temp = fp.name
             json.dump(tokens, fp)
+            fp.flush()
+            os.fsync(fp.fileno())
+        os.replace(temp, TOKEN_FILE)
+        temp = ""
     except OSError:
         pass
+    finally:
+        if temp:
+            try:
+                os.remove(temp)
+            except OSError:
+                pass
 
 
 class ProfileSync(QObject):
@@ -111,9 +147,12 @@ class ProfileSync(QObject):
             if reply.error() == reply.NetworkError.NoError:
                 try:
                     answer = json.loads(bytes(reply.readAll()).decode("utf-8"))
-                except (ValueError, UnicodeDecodeError):
+                except (ValueError, RecursionError):
                     answer = {}
-                save_token(who, answer.get("token", ""))
+                # 사전이 아닌 답(목록 등)에 .get 을 부르면 신호 처리 중에 터졌다(C-C09)
+                token = answer.get("token") if isinstance(answer, dict) else None
+                if isinstance(token, str):
+                    save_token(who, token)
             reply.deleteLater()
 
         reply.finished.connect(done)
@@ -145,25 +184,30 @@ class ProfileSync(QObject):
         self._guard(reply)
 
         def done():
+            found = None
             if reply.error() == reply.NetworkError.NoError:
                 try:
                     answer = json.loads(bytes(reply.readAll()).decode("utf-8"))
-                    found = answer.get("profiles", {})
-                except (ValueError, UnicodeDecodeError):
-                    found = {}
-                if isinstance(found, dict):
-                    for who, profile in found.items():
-                        nick = by_id.get(who)
-                        if not nick or not isinstance(profile, dict):
-                            continue
-                        if profile.get("avatar"):
-                            self.profile_known.emit(nick, profile["avatar"],
-                                                    profile.get("nick", ""))
-                        # 무슨 프로그램을 쓰는지도 같은 조회로 같이 온다 - 이것 때문에
-                        # IRC 로 아무에게도 물어볼 필요가 없어졌다
-                        client = profile.get("client")
-                        if isinstance(client, dict) and client.get("app"):
-                            self.client_known.emit(nick, client)
+                except (ValueError, RecursionError):
+                    answer = None
+                found = answer.get("profiles") if isinstance(answer, dict) else None
+            if not isinstance(found, dict):
+                # 못 받았다 - "물어봤다"고 기억하면 이 창에서는 영영 다시 안 묻는다(C-C09).
+                # 바로 다시 묻지는 않고, 다음에 그 사람이 필요할 때(want) 다시 묻는다
+                self._asked.difference_update(batch)
+            else:
+                for who, profile in found.items():
+                    nick = by_id.get(who)
+                    if not nick or not isinstance(profile, dict):
+                        continue
+                    avatar = profile.get("avatar")
+                    if isinstance(avatar, str) and avatar:
+                        self.profile_known.emit(nick, avatar, str(profile.get("nick") or ""))
+                    # 무슨 프로그램을 쓰는지도 같은 조회로 같이 온다 - 이것 때문에
+                    # IRC 로 아무에게도 물어볼 필요가 없어졌다
+                    client = profile.get("client")
+                    if isinstance(client, dict) and client.get("app"):
+                        self.client_known.emit(nick, client)
             reply.deleteLater()
             if self._pending:
                 self._timer.start()
@@ -175,7 +219,8 @@ class ProfileSync(QObject):
         return relay.who_id(self._protocol, self._host, self._port, nick)
 
     def _guard(self, reply):
-        timer = QTimer(self)
+        # 시계는 그 요청에 붙인다 - 이 객체에 붙이면 요청마다 멈춘 시계가 쌓인다(C-C09)
+        timer = QTimer(reply)
         timer.setSingleShot(True)
         timer.timeout.connect(reply.abort)
         timer.start(REQUEST_TIMEOUT_MS)

@@ -110,6 +110,14 @@ for version, expected in [("WeeChat 4.4.2", "weechat"),
     check(f"{version.split()[0]} 알아봄", spec is not None and spec.key == expected,
           spec.key if spec else None)
 check("처음 보는 프로그램은 모른다고 함", spec_for("SomeNewClient 1.0") is None)
+# 휴대폰판이 일반판에 가려지지 않는다(C-C12)
+for version, expected in [("IRCCloud irccloud.com Android", "irccloud_mobile"),
+                          ("IRCCloud irccloud.com", "irccloud"),
+                          ("Quasseldroid v1.5.3", "quasseldroid"),
+                          ("Quassel IRC v0.14.0", "quassel")]:
+    spec = spec_for(version)
+    check(f"{version} -> {expected}", spec is not None and spec.key == expected,
+          spec.key if spec else None)
 check("모르는 프로그램도 이름은 보여준다", short_label("SomeNewClient 1.0") == "SomeNewClient")
 
 badges = ClientBadges(fetcher=None)          # 인터넷 없이도

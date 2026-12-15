@@ -350,7 +350,7 @@ class MainWindow(QMainWindow):
                 channel, f"이모티콘 {moved}개를 서버에 보관했습니다"
                          f"{'' if moved == total else f' ({total - moved}개는 원본을 못 찾음)'}.")
 
-    def publish_my_profile(self):
+    def publish_my_profile(self, editing: bool = False):
         """내 아이콘·닉네임을 중계 서버에 올린다(상대가 없어도 얼굴이 보이게).
 
         채팅 통로로 보내는 길은 그대로 둔 채 **하나 더** 하는 것이다 - 중계 서버를 못
@@ -361,8 +361,10 @@ class MainWindow(QMainWindow):
         """
         if not self.my_id:
             return
-        self.profile_sync.publish(self.my_id, self._my_avatar_b64 or "",
-                                  client=client_badges.my_client_info())
+        # 로그인 때 내 컴퓨터에 아이콘이 없으면 아이콘 칸을 **안 보낸다**(C-C24, 12-16). 빈 값을
+        # 보내면 다른 기기에서 정해 둔 서버의 얼굴이 지워진다. 고치기 창에서 지운 것은 그대로 보낸다
+        avatar = (self._my_avatar_b64 or "") if editing else (self._my_avatar_b64 or None)
+        self.profile_sync.publish(self.my_id, avatar, client=client_badges.my_client_info())
 
     def _on_server_client(self, nick: str, client: dict):
         """중계 서버가 "그 사람은 이 프로그램"이라고 알려줬다.
@@ -1219,7 +1221,7 @@ class MainWindow(QMainWindow):
         if new_nickname != current_nickname and (new_nickname or not is_irc):
             self.session.set_nickname(new_nickname)
         # 채팅 통로로 보내는 것과 **별개로** 서버에도 올린다(내가 없을 때도 보이게)
-        self.publish_my_profile()
+        self.publish_my_profile(editing=True)
     def play_cheat(self, cheat_id: str):
         """치트 효과 재생. 모르는 치트는 조용히 무시한다."""
         import gui_client  # 지연 import - 이유는 파일 맨 위 docstring 참고

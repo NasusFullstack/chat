@@ -273,6 +273,56 @@ check("본문 글자는 하나도 안 남는다",
 check("명령·대상은 남는다", _d[0].startswith("PRIVMSG #일반") and _d[1].startswith("KICK #일반")
       and "type=chat channel=#일반" in _d[2], _d)
 
+# ---------- 1-1-1) 프로필 표 파일은 잃지 않게 적는다(C-C20) ----------
+import builtins as _builtins  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
+from unittest import mock as _mock  # noqa: E402
+
+from gui import profile_sync as _ps  # noqa: E402
+
+with _tempfile.TemporaryDirectory() as _tmp:
+    _tf = _os.path.join(_tmp, "profile_tokens.json")
+    with _mock.patch.object(_ps, "TOKEN_FILE", _tf):
+        _ps.save_token("a" * 24, "표하나")
+        _ps.save_token("b" * 24, "표둘")
+        check("새 표를 적어도 다른 자리의 표는 남는다",
+              _ps.load_tokens() == {"a" * 24: "표하나", "b" * 24: "표둘"}, _ps.load_tokens())
+        _real_open = _builtins.open
+
+        def _locked(path, *a, **k):
+            mode = a[0] if a else k.get("mode", "r")
+            if str(path) == _tf and "r" in mode:
+                raise PermissionError("잠김")
+            return _real_open(path, *a, **k)
+
+        with _mock.patch("builtins.open", _locked):
+            _ps.save_token("c" * 24, "표셋")
+        check("있는 표 파일을 못 읽으면 덮지 않는다",
+              _ps.load_tokens() == {"a" * 24: "표하나", "b" * 24: "표둘"}, _ps.load_tokens())
+        with open(_tf, "w", encoding="utf-8") as _fp:
+            _fp.write("{깨짐")
+        _ps.save_token("d" * 24, "표넷")
+        check("깨진 표 파일은 .broken 으로 남기고 새로 적는다",
+              _ps.load_tokens() == {"d" * 24: "표넷"}
+              and open(_tf + ".broken", encoding="utf-8").read() == "{깨짐")
+        check("임시 파일이 남지 않는다",
+              not [n for n in _os.listdir(_tmp) if n.endswith(".tmp")], _os.listdir(_tmp))
+
+# 로그인 때 내 아이콘이 없으면 아이콘 칸을 안 보낸다(C-C24)
+from types import SimpleNamespace as _NS  # noqa: E402
+
+from gui.main_window import MainWindow as _MW  # noqa: E402
+
+_pub = []
+_fake = _NS(my_id="몽키", _my_avatar_b64=None,
+            profile_sync=_NS(publish=lambda nick, avatar, client=None: _pub.append(avatar)))
+_MW.publish_my_profile(_fake)
+_MW.publish_my_profile(_fake, editing=True)
+_fake._my_avatar_b64 = "QUJD"
+_MW.publish_my_profile(_fake)
+check("로그인 때 아이콘이 없으면 칸을 안 보내고(None), 고치기 창에서 지우면 빈 값, 있으면 그 값",
+      _pub == [None, "", "QUJD"], _pub)
+
 # ---------- 1-1-2) IRC 귓속말은 채널 기록(/logs)에 올리지 않는다(F27) ----------
 import irc_protocol as _irc  # noqa: E402
 from chat_core import events as _ev  # noqa: E402
