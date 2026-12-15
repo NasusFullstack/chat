@@ -7,9 +7,9 @@
 잠가주므로, 파일을 통째로 복사해가도 다른 계정에서는 못 읽는다. 브라우저들이 저장된
 비밀번호를 다루는 방식과 같다.
 
-다른 운영체제에서는 그런 장치가 없으므로 최소한 눈에 안 띄게만 바꿔둔다. 그건 **암호화가
-아니다** - 마음먹으면 되돌릴 수 있다. 그래서 표시를 남겨 어느 방식으로 저장됐는지 알 수
-있게 한다(`dpapi:` / `plain64:`).
+잠그지 못하면(다른 운영체제, DPAPI 실패) **저장하지 않는다**(빈 값). 예전에는 base64로
+눈에만 안 띄게 바꿔 적었는데(`plain64:`), 그건 암호화가 아니라 사실상 평문이었다(A07).
+예전에 그렇게 적힌 값은 계속 읽는다.
 """
 import base64
 import sys
@@ -55,7 +55,7 @@ def protect(text: str) -> str:
     sealed = _dpapi(text, encrypt=True)
     if sealed is not None:
         return DPAPI_PREFIX + base64.b64encode(sealed).decode("ascii")
-    return WEAK_PREFIX + base64.b64encode(text.encode("utf-8")).decode("ascii")
+    return ""
 
 
 def unprotect(stored: str) -> str:

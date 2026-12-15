@@ -2,8 +2,7 @@
 
 사용자가 로그인 화면에서 "자동로그인" 체크박스를 직접 켠 경우에만 비밀번호까지 저장함
 (체크 안 하면 아이디/서버 주소 등 민감하지 않은 값만 기억하고 비밀번호는 저장 안 함).
-실행 파일과 같은 폴더의 login_prefs.json에 평문으로 저장되므로, 이 파일을 다른 사람과
-공유하면 안 됨(개인용 앱이라 같은 컴퓨터를 여럿이 쓰는 상황은 고려하지 않음).
+비밀번호 보호에 실패하면 자동 로그인을 끈다.
 """
 import json
 import os
@@ -27,9 +26,13 @@ def load() -> dict:
             return {}
         if data.get("password"):
             # 잠가둔 비밀번호를 원래 글자로 되돌린다(예전에 그대로 저장된 값도 읽힌다)
+            if not isinstance(data["password"], str):
+                return {}
             data["password"] = secret_store.unprotect(data["password"])
+            if not data["password"]:
+                data["auto_login"] = False
         return data
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError):
         return {}
 
 
@@ -43,6 +46,9 @@ def save(prefs: dict) -> None:
         prefs = dict(prefs)
         if prefs.get("password"):
             prefs["password"] = secret_store.protect(prefs["password"])
+            if not prefs["password"]:
+                prefs.pop("password")
+                prefs["auto_login"] = False
         with open(LOGIN_PREFS_FILE, "w", encoding="utf-8") as f:
             json.dump(prefs, f)
     except OSError:

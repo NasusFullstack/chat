@@ -159,6 +159,27 @@ try:
     check("파일에 비밀번호가 그대로 적히지 않는다", "0990" not in on_disk, on_disk[:80])
     check("앱이 읽을 때는 원래 비밀번호가 나온다",
           login_prefs.load().get("password") == "0990")
+
+    # 6-1) 잠그지 못하면 비밀번호를 안 적고 자동 로그인을 끈다(A07)
+    real_dpapi = secret_store._dpapi
+    secret_store._dpapi = lambda text, encrypt: None
+    try:
+        check("잠그지 못하면 저장 형태는 빈 값", secret_store.protect("0990") == "")
+        login_prefs.save({"user_id": "Mong", "password": "0990", "auto_login": True})
+        on_disk = json.load(io.open(login_prefs.LOGIN_PREFS_FILE, encoding="utf-8"))
+        check("잠그지 못하면 비밀번호를 파일에 안 적고 자동 로그인을 끈다",
+              "password" not in on_disk and on_disk.get("auto_login") is False, on_disk)
+        # 예전 앱이 잠가 둔 값을 이제 못 푼다(다른 PC로 옮긴 파일 등)
+        json.dump({"user_id": "Mong", "password": "dpapi:AAAA", "auto_login": True},
+                  io.open(login_prefs.LOGIN_PREFS_FILE, "w", encoding="utf-8"))
+        loaded = login_prefs.load()
+        check("못 푸는 비밀번호면 자동 로그인을 끈다",
+              loaded.get("password") == "" and loaded.get("auto_login") is False, loaded)
+    finally:
+        secret_store._dpapi = real_dpapi
+    json.dump({"user_id": "Mong", "password": "plain64:MDk5MA==", "auto_login": True},
+              io.open(login_prefs.LOGIN_PREFS_FILE, "w", encoding="utf-8"))
+    check("예전 plain64 값은 계속 읽힌다", login_prefs.load().get("password") == "0990")
 finally:
     login_prefs.LOGIN_PREFS_FILE = real_file
 

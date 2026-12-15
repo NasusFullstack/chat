@@ -301,6 +301,11 @@ class LoginPage(QWidget):
         except ValueError:
             self.show_status("포트는 숫자여야 합니다.")
             return
+        if not 1 <= port <= 65535:
+            # 0·65536 같은 값이 공용 서버 목록에 올라가면 고를 때마다 실패한다(F23)
+            self.show_status("포트는 1~65535 사이여야 합니다.")
+            self.port_input.setFocus()
+            return
         import gui_client  # 지연 import - 이유는 파일 맨 위 docstring 참고
         name, ok = gui_client.themed_get_text(self, "공용서버 등록", "서버 이름:")
         name = name.strip()

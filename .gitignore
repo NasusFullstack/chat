@@ -13,6 +13,10 @@ server_data.json
 history.json
 avatars.json
 login_prefs.json
+# 파일 내리기 열쇠·기억한 채널·믿기로 한 인증서 - 소스로 돌리면 저장소 루트에 생긴다(A33)
+file_tokens.json
+channels.json
+trusted_certs.json
 servers.json
 update_attempts.json
 update_attempt_state.json
@@ -20,6 +24,8 @@ update_attempt_state.json
 friendchat_error.log
 
 __pycache__/
+# 개발용 가상환경(.venv 안에도 자체 .gitignore 가 있지만 이름으로도 막아 둔다)
+.venv/
 *.pyc
 build/
 dist/

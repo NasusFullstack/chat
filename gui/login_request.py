@@ -55,11 +55,11 @@ class LoginRequest:
 
 def parse_login_values(values: dict) -> tuple[LoginRequest | None, str]:
     """로그인 화면 입력값 -> (요청, "") 또는 (None, 사용자에게 보여줄 이유)."""
-    protocol = values.get("protocol", "custom")
+    protocol = values.get("protocol") or IRC
     # **막아둔 쪽은 여기서 거른다.** 화면에서 흐리게 해도, 예전에 저장해둔 자동
     # 로그인은 화면을 안 거치고 이 길로 바로 온다 - 그래서 거르는 곳은 여기 하나다
     from gui import availability
-    if not availability.protocol_enabled(values.get("protocol") or "irc"):
+    if protocol not in (IRC, SERVER, "custom") or not availability.protocol_enabled(protocol):
         return None, availability.PROTOCOL_BLOCKED_TEXT
 
     host = (values.get("host") or "").strip()
@@ -82,6 +82,8 @@ def parse_login_values(values: dict) -> tuple[LoginRequest | None, str]:
         port = int(port_text)
     except ValueError:
         return None, "포트는 숫자여야 합니다."
+    if protocol != SERVER and not 1 <= port <= 65535:
+        return None, "포트는 1~65535 사이여야 합니다."
 
     return LoginRequest(
         protocol=protocol,

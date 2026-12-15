@@ -54,6 +54,18 @@ irc, _ = parse_login_values(
 check("IRC 는 적은 주소를 그대로 쓴다", (irc.host, irc.port) == ("home.pdlab.kr", 6697),
       (irc.host, irc.port))
 
+# 포트 범위·모르는 프로토콜(A02·F23)
+for bad in ("0", "65536", "-1"):
+    _, why = parse_login_values(
+        {"protocol": "irc", "host": "127.0.0.1", "port": bad, "user_id": "mong"})
+    check(f"포트 {bad} 는 거절", "1~65535" in why, why)
+edge, why = parse_login_values(
+    {"protocol": "irc", "host": "127.0.0.1", "port": "65535", "user_id": "mong"})
+check("포트 65535 는 받는다", edge is not None and edge.port == 65535, why)
+_, why = parse_login_values(
+    {"protocol": "gopher", "host": "127.0.0.1", "port": "70", "user_id": "mong"})
+check("모르는 프로토콜은 거절", why != "", why)
+
 # ---------- 2) 쌓이는 자리가 갈린다 ----------
 # 이게 섞이면 IRC 방 기록이 서버 방에 보이거나 그 반대가 된다
 server_room = relay.room_id("server", SERVER_HOST, SERVER_PORT, "일반")
