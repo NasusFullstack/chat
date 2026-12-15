@@ -184,6 +184,18 @@ w9._maybe_auto_login()
 checks.append(("붙는 중에는 자동 로그인을 겹쳐 보내지 않는다", sent9 == []))
 w9._connecting = False
 
+# ===== 10) 끊겨 있으면 보내지 않고 쓴 글을 둔다(F01) =====
+sent10 = []
+w9.chat_page.on_send = lambda ch, text: sent10.append((ch, text))
+w9.chat_page.add_channel("#끊김")
+w9.chat_page.set_active_channel("#끊김")
+app.processEvents()
+w9.chat_page.message_input.line.setText("보내질까")
+w9.chat_page._on_input_submitted("보내질까")
+checks.append(("끊겨 있으면 안 보낸다", sent10 == []))
+checks.append(("쓴 글은 입력줄에 남는다", w9.chat_page.message_input.line.text() == "보내질까"))
+checks.append(("이유를 알려준다", "연결이 끊겨" in w9.chat_page._mention_notice.text()))
+
 print("\n=== 검증 결과 (상황별 안내/오류 문구) ===")
 all_ok = True
 for name, ok in checks:

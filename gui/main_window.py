@@ -198,6 +198,7 @@ class MainWindow(QMainWindow):
             self._handle_send, self._handle_add_channel, self._handle_leave_channel,
             self._handle_set_avatar, self._handle_all_channels_left,
         )
+        self.chat_page.send_blocked_reason = self._send_blocked_reason
         # 사진·파일은 **정해둔 방에서만** 올린다(gui/availability.py). 판단할 때마다
         # 지금 세션을 읽는다 - 다시 붙으면 세션이 새로 만들어지기 때문이다
         self.chat_page.set_upload_check(
@@ -567,6 +568,21 @@ class MainWindow(QMainWindow):
         for channel in channels:
             self.chat_page.append_system(channel, text)
     # ---------------- 접속 / 재접속 / 연결 확인 ----------------
+
+    def _send_blocked_reason(self, channel: str, text: str) -> str:
+        """지금 이 글을 보내면 안 되는 이유(빈 값 = 보내도 된다) - F01.
+
+        끊겨 있으면 통로가 글을 말없이 버리는데 내 화면에는 보낸 것처럼 떴다. 다시 붙은
+        직후 그 채널에 아직 못 들어갔을 때도 서버가 버린다. `/` 명령은 채널에 안
+        들어가 있어도 보낼 수 있어야 한다(`/join` 등).
+        """
+        connected = (not self._reconnect.active and bool(self.session.my_id)
+                     and self.client.state() == QAbstractSocket.SocketState.ConnectedState)
+        if not connected:
+            return "연결이 끊겨 있어 보내지 않았습니다. 다시 연결되면 보내 주세요(쓴 글은 그대로 둡니다)."
+        if not text.startswith("/") and channel not in self.session.joined_channels:
+            return "이 채널에 아직 다시 들어가지 않아 보내지 않았습니다. 잠시 뒤 다시 보내 주세요."
+        return ""
 
     def _on_login_clicked(self, mode: str):
         """사람이 누른 로그인/가입(버튼·Enter). 이미 붙는 중이면 한 번 더 받지 않는다 -

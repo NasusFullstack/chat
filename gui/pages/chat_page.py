@@ -55,6 +55,9 @@ class ChatPage(QWidget):
                  on_all_channels_left=None):
         super().__init__()
         self.on_send = on_send
+        # 지금 보내면 안 되는 이유(빈 값이면 보내도 된다). 창이 알려준다 - 화면은 연결
+        # 상태를 모르고, 몰라야 한다(F01)
+        self.send_blocked_reason = lambda channel, text: ""
         self.on_add_channel = on_add_channel
         self.on_leave_channel = on_leave_channel
         self.on_set_avatar = on_set_avatar
@@ -633,6 +636,12 @@ class ChatPage(QWidget):
         안내문이 뜨고, 그때 입력을 되살려야 하므로 보낸 글자를 기억해둔다.
         """
         if not self._active_channel:
+            return
+        # **끊겨 있으면 보내지 않고 쓴 글을 그대로 둔다**(F01). 예전에는 소켓이 끊겨
+        # 말없이 버려진 글이 내 화면에는 보낸 것처럼 떴다
+        reason = self.send_blocked_reason(self._active_channel, text)
+        if reason:
+            self._show_mention_notice(reason)
             return
         self._pending_input_text = text
         self.message_input.clear()
