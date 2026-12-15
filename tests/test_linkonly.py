@@ -12,13 +12,14 @@ sys.path.insert(0, _REPO)
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PySide6.QtCore import QTimer, QEventLoop
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 app = QApplication.instance() or QApplication([])
 import gui_client as g
 import link_meta
 from gui.helpers import text_is_only_urls
 from gui.link_preview import ImagePreview, LinkCard
+from gui.preview.area import EXTERNAL_BUTTON_NAME
 
 SP = os.path.dirname(os.path.abspath(__file__))
 fails = []
@@ -84,11 +85,23 @@ def wait(ms=2500):
     app.processEvents()
 
 
+def press_outside(widget, label):
+    """바깥 주소 미리보기는 눌러야 받는다(A-015 3번). 누르기 전엔 아무것도 안 받는지 보고 누른다"""
+    wait(600)
+    check(f"{label}: 누르기 전엔 미리보기 없음",
+          not widget.findChildren(ImagePreview) and not widget.findChildren(LinkCard))
+    buttons = widget.findChildren(QPushButton, EXTERNAL_BUTTON_NAME)
+    check(f"{label}: 「미리보기 불러오기」 단추", len(buttons) == 1, len(buttons))
+    for button in buttons:
+        button.click()
+
+
 print("\n[2] 이미지 주소만 보냈을 때")
 page.append_message("#a", "Mong", LONG, False, 1.0)
 w = view._messages[-1]
 before = w._text_label.text()
 check("응답 전에는 주소가 보임", LONG in before, before[:60])
+press_outside(w, "이미지")
 wait()
 after = w._text_label.text()
 check("미리보기가 뜬 뒤 주소가 사라짐", LONG not in after, after[:80])
@@ -101,6 +114,7 @@ check("이미지를 눌러 열 수 있음(주소를 들고 있음)",
 print("\n[3] 뉴스 주소만 보냈을 때")
 page.append_message("#a", "Mong", f"{BASE}/news", False, 2.0)
 w2 = view._messages[-1]
+press_outside(w2, "뉴스")
 wait()
 after2 = w2._text_label.text()
 check("주소가 사라짐", "/news" not in after2, after2[:80])
@@ -112,6 +126,7 @@ check("카드를 눌러 열 수 있음", cards and cards[0]._url == f"{BASE}/new
 print("\n[4] 문장 + 링크는 글자를 남겨야 함")
 page.append_message("#a", "Mong", f"이거 봐 {LONG} 좋지", False, 3.0)
 w3 = view._messages[-1]
+press_outside(w3, "문장+링크")
 wait()
 after3 = w3._text_label.text()
 check("문장이 남음", "이거 봐" in after3 and "좋지" in after3, after3[:80])
@@ -122,6 +137,7 @@ print("\n[5] 미리보기를 못 받으면 주소가 그대로 남아야 함(못
 dead = f"{BASE}/missing.png"
 page.append_message("#a", "Mong", dead, False, 4.0)
 w4 = view._messages[-1]
+press_outside(w4, "없는 주소")
 wait()
 after4 = w4._text_label.text()
 check("주소가 그대로 남음", "missing.png" in after4, after4[:80])
@@ -133,6 +149,8 @@ w5 = view._messages[-1]
 wait(800)
 check("기록은 주소가 남음", "p.png" in w5._text_label.text())
 check("기록엔 미리보기 없음", len(w5.findChildren(ImagePreview)) == 0)
+check("기록엔 「미리보기 불러오기」 단추도 없음",
+      not w5.findChildren(QPushButton, EXTERNAL_BUTTON_NAME))
 
 srv.shutdown()
 print()
