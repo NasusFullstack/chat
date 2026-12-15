@@ -160,6 +160,14 @@ fresh = build_session("irc", "h", 1, transport=not_logged_in.append, on_event=la
 fresh.disconnect_gracefully("종료")
 check("로그인 전에는 아무 것도 안 보낸다(보낼 상대가 없음)", not not_logged_in, not_logged_in)
 
+# ---------- 6) 설치기가 백신 예외를 권하지 않는가 (R-07, 12-15) ----------
+_iss = open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                          "installer.iss"), encoding="utf-8").read()
+_code = "\n".join(line for line in _iss.splitlines() if not line.lstrip().startswith(";"))
+check("설치기가 Defender 예외를 등록하지 않는다",
+      "Add-MpPreference" not in _code and "ExclusionPath" not in _code)
+check("설치기가 관리자 권한(runas)을 따로 청하지 않는다", "runas" not in _code)
+
 print("=== 검증 결과 (테스트 배포 채널 분리) ===")
 all_ok = True
 for name, ok, *detail in checks:
