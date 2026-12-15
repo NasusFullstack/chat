@@ -7,9 +7,14 @@ on:
       # 버전이 정식 릴리즈로 나가서 모든 사용자에게 자동 업데이트로 내려간다
       - 'v*'
       - '!v*-beta*'
+  # **태그 없이 시험해 보는 길**(A-015 6번). 만들기 작업만 돌고 게시 작업은 건너뛴다 -
+  # 시험 삼아 v 태그를 찍으면 진짜 릴리스가 나가 친구들 앱이 자동 업데이트로 받는다.
+  # GitHub 의 Actions → Release (PC + 모바일) → Run workflow 로 돌린다
+  workflow_dispatch:
 
+# 기본은 읽기만. 릴리스를 쓰는 권한은 맨 끝 publish 작업에만 준다(A-015 6번, A28)
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # 안드로이드 APK. PC exe와 **같은 태그**에서 나와야 둘이 같은 버전이 된다.
@@ -140,9 +145,12 @@ jobs:
           name: apk
           path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
-  release:
-    needs: android
+  # PC 설치 파일·업데이트 묶음을 **만들기만** 한다. 쓰기 권한이 없다 - 빌드 도구(pip 로 받은
+  # 꾸러미, Inno Setup)가 도는 동안 릴리스를 건드릴 토큰이 없게(A-015 6번)
+  build-windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -180,25 +188,58 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
 
+      # 태그 없이(workflow_dispatch) 돌릴 때는 가짜 버전 0.0.0 을 쓴다 - 가지 이름이 버전 칸에 들어가지 않게
       - name: Build installer
         shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $version = "${{ github.ref_name }}" -replace '^v', ''
+          $version = if ($env:REF_TYPE -eq 'tag') { $env:REF_NAME -replace '^v', '' } else { '0.0.0' }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" installer.iss
 
-      # 모바일 쪽에서 만든 APK를 가져와 같은 릴리즈에 올린다
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          if-no-files-found: error
+          path: |
+            installer_output/FriendChat_Setup.exe
+            dist/FriendChat_GUI.zip
+
+  # **게시만** 한다(A-015 6번). 만든 파일을 받아 릴리스에 올리는 일 말고는 아무것도 돌리지
+  # 않는다 - 쓰기 권한은 여기에만 있다. 태그로 돌 때만(시험 실행에서는 건너뜀)
+  publish:
+    needs: [android, build-windows]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # 모바일 쪽에서 만든 APK와 PC 쪽에서 만든 설치 파일을 같은 릴리즈에 올린다
       - uses: actions/download-artifact@v4
         with:
           name: apk
           path: apk
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: win
+
       # 사람이 폰에서 받을 파일이므로 이름을 알아볼 수 있게 바꾼다.
       # **앱 안의 업데이트 확인이 이 이름을 보고 찾는다** - 바꾸면 거기도 같이 고칠 것
       - name: APK 이름 붙이기
-        shell: pwsh
-        run: Move-Item apk/app-arm64-v8a-release.apk "apk/ChupChat.apk"
+        run: mv apk/app-arm64-v8a-release.apk apk/ChupChat.apk
+
+      # 올리는 파일의 해시를 로그에 남긴다 - 릴리스 화면의 digest 와 맞춰 볼 수 있게(R-06)
+      - name: 올릴 파일 해시
+        run: sha256sum win/installer_output/FriendChat_Setup.exe win/dist/FriendChat_GUI.zip apk/ChupChat.apk
 
       - name: Create GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${{ github.ref_name }}" "installer_output/FriendChat_Setup.exe" "dist/FriendChat_GUI.zip" "apk/ChupChat.apk" --title "${{ github.ref_name }}" --generate-notes
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            "win/installer_output/FriendChat_Setup.exe" "win/dist/FriendChat_GUI.zip" "apk/ChupChat.apk" \
+            --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes

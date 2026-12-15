@@ -77,6 +77,28 @@ check("베타 실행 파일 이름이 정식과 다르다", "FriendChat_GUI_Beta
 check("정식은 예전처럼 설치 파일과 zip을 함께 올린다",
       "FriendChat_Setup.exe" in stable and "FriendChat_GUI.zip" in stable)
 
+# 만들기와 게시를 나눴다(A-015 6번) - 쓰기 권한은 게시 작업에만, 시험 실행은 게시를 건너뛴다
+if yaml is not None:
+    _flow = yaml.safe_load(io.open(_os.path.join(_REPO, ".github", "workflows", "release.yml"),
+                                   encoding="utf-8"))
+    _jobs = _flow.get("jobs", {})
+    check("정식 릴리스 기본 권한은 읽기만", _flow.get("permissions") == {"contents": "read"},
+          _flow.get("permissions"))
+    check("쓰기 권한은 게시(publish) 작업에만",
+          {k for k, v in _jobs.items() if (v.get("permissions") or {}).get("contents") == "write"}
+          == {"publish"}, {k: v.get("permissions") for k, v in _jobs.items()})
+    check("게시는 만들기 둘(android·build-windows)이 끝난 뒤",
+          sorted(_jobs.get("publish", {}).get("needs", [])) == ["android", "build-windows"])
+    check("게시는 태그로 돌 때만(시험 실행에서는 건너뜀)",
+          "github.ref_type == 'tag'" in str(_jobs.get("publish", {}).get("if", "")))
+    check("게시 작업은 빌드 도구를 돌리지 않는다(받아서 올리기만)",
+          not any("pip install" in str(step.get("run", "")) or "flutter" in str(step.get("run", ""))
+                  for step in _jobs.get("publish", {}).get("steps", [])))
+    check("태그 없이 시험해 볼 수 있다(workflow_dispatch)",
+          "workflow_dispatch" in (_flow.get(True) or _flow.get("on") or {}))
+check("APK 서명 지문을 저장소 변수와 맞춰 본다(A-015 7번)",
+      "vars.ANDROID_CERT_SHA256" in stable and "::warning::" in stable)
+
 # ---------- 4) 앱이 스스로 아는가 ----------
 import version  # noqa: E402
 
