@@ -257,6 +257,7 @@ class AppState extends ChangeNotifier {
     connectNow: _reconnectNow,
     notify: (text) {
       statusText = text;
+      _statusIsTransient = false;
       notifyListeners();
     },
   );
@@ -402,9 +403,13 @@ class AppState extends ChangeNotifier {
   /// 연결 상태가 바뀌었다.
   void _onLink(LinkState s) {
     link = s;
-    if (s == LinkState.failed) statusText = _client.lastError;
+    if (s == LinkState.failed) {
+      statusText = _client.lastError;
+      _statusIsTransient = false;
+    }
     if (s == LinkState.closed) {
       statusText = '연결이 끊겼습니다.';
+      _statusIsTransient = false;
       _lostConnection();
     }
     notifyListeners();
@@ -565,6 +570,21 @@ class AppState extends ChangeNotifier {
 
   /// 아직 안 나간 말이 있는가(화면이 "보내는 중"을 보여주는 데 쓴다)
   bool get hasUnsent => _outbox.isNotEmpty;
+
+  /// 채팅 화면 위 상태줄에 보일 말(A-015 4번). 빈 값이면 줄을 안 그린다.
+  ///
+  /// **묵은 문구를 남기지 않는다**: 로그인 단계의 말("연결 중..." 등)은 LoggedIn 이 지우고,
+  /// 채널 입장 실패·채널 밖 서버 알림은 그다음 채널에 들어가면 지운다(handleEvent).
+  String get chatStatus {
+    final parts = <String>[
+      if (statusText.isNotEmpty) statusText,
+      if (hasUnsent) '보낼 글 ${_outbox.length}개가 연결을 기다립니다.',
+    ];
+    return parts.join('\n');
+  }
+
+  /// 상태줄 글이 채널 하나에만 걸린 일(입장 실패·채널 밖 알림)인가 - 다음 입장 때 지운다
+  bool _statusIsTransient = false;
 
   void sendChat(String text) {
     if (current.isEmpty || text.trim().isEmpty) return;
@@ -774,12 +794,18 @@ class AppState extends ChangeNotifier {
       case LoggedIn(:final userId):
         myId = userId;
         statusText = '';
+        _statusIsTransient = false;
         _loginDone?.complete(true);
         _loginDone = null;
       case ChannelJoined(:final channel, :final text):
         // 이미 화면에 있는 방이면 **다시 붙어서 돌아온 것**이다. 들어간 안내를 또
         // 쌓으면 끊길 때마다 "입장 완료"가 줄줄이 늘어난다
         final returning = channels.contains(channel);
+        // 앞 채널의 입장 실패·채널 밖 알림은 이제 지난 일이다(묵은 문구 정리 - A-015 4번)
+        if (_statusIsTransient) {
+          statusText = '';
+          _statusIsTransient = false;
+        }
         if (!returning) channels.add(channel);
         lines.putIfAbsent(channel, () => []);
         members.putIfAbsent(channel, () => []);
@@ -800,7 +826,8 @@ class AppState extends ChangeNotifier {
         _rememberRooms();
         if (current == channel) current = channels.isEmpty ? '' : channels.first;
       case ChannelJoinFailed(:final text):
-        statusText = text;
+        statusText = '채널 입장 실패 · $text';
+        _statusIsTransient = true;
       case MessageReceived(:final channel, :final sender, :final text, :final mine,
             :final isMention, :final kind):
         _add(
@@ -828,6 +855,7 @@ class AppState extends ChangeNotifier {
         final where = channel.isEmpty ? current : channel;
         if (where.isEmpty) {
           statusText = text;
+          _statusIsTransient = true;
         } else {
           _add(where, ChatLine.system(text: text, at: DateTime.now()));
         }

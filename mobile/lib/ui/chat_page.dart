@@ -198,8 +198,22 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final state = widget.state;
+    final status = state.chatStatus;
     final body = Column(
       children: [
+        // **끊김·입장 실패·보낼 글 대기가 화면에 계속 보이게**(A-015 4번, G07). 예전엔 이 말들이
+        // 로그인 화면에만 떠서, 채팅 화면에서는 왜 말이 안 나가는지 알 수 없었다
+        if (status.isNotEmpty) ChatStatusBar(text: status),
+        if (state.current.isEmpty)
+          // 채널이 하나도 없으면 서랍을 열어야 + 가 보였다 - 처음 들어온 사람이 길을 잃었다
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: FilledButton.tonalIcon(
+              onPressed: _askChannel,
+              icon: const Icon(Icons.add),
+              label: const Text('채널 들어가기'),
+            ),
+          ),
         Expanded(child: _Messages(state: state, scroll: _scroll)),
         if (state.uploading.isNotEmpty)
           _UploadingBar(name: state.uploading),
@@ -247,6 +261,32 @@ class _ChatPageState extends State<ChatPage> {
                 ],
               )
             : body,
+      ),
+    );
+  }
+}
+
+/// 채팅 화면 위 상태줄(A-015 4번). 화면 읽기 프로그램이 바뀔 때마다 읽어 준다.
+class ChatStatusBar extends StatelessWidget {
+  const ChatStatusBar({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        color: scheme.secondaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          text,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: scheme.onSecondaryContainer, fontSize: 13),
+        ),
       ),
     );
   }
