@@ -11,6 +11,7 @@ key.pem
 cert.pem
 server_data.json
 history.json
+history.json.*
 avatars.json
 login_prefs.json
 # 파일 내리기 열쇠·기억한 채널·믿기로 한 인증서 - 소스로 돌리면 저장소 루트에 생긴다(A33)
