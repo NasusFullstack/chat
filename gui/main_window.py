@@ -626,6 +626,8 @@ class MainWindow(QMainWindow):
         """
         transport = self.client.send_irc if request.is_irc else self.client.send_cmd
         old = getattr(self, "session", None)
+        old_user = getattr(self, "_session_user", None)
+        self._session_user = request.user_id
         self.session = build_session(
             request.protocol, request.host, request.port,
             transport=transport, on_event=self._on_domain_event,
@@ -633,11 +635,14 @@ class MainWindow(QMainWindow):
         # 옛 세션이 걸어 둔 다시 들어가기 예약은 새 세션과 상관없다(A08·F30)
         self._rejoining = False
         self._pending_rooms = set()
-        # 같은 서버에 다시 붙는 것이면 채널 열쇠를 이어 받는다(메모리에만 있다) - 안 그러면
-        # 재접속 뒤 열쇠 채널만 다시 못 들어가고, 놓친 대화도 열쇠 없는 자리에서 찾는다
+        # 같은 서버에 **같은 아이디로** 다시 붙는 것이면 채널 열쇠를 이어 받는다(메모리에만 있다) -
+        # 안 그러면 재접속 뒤 열쇠 채널만 다시 못 들어가고, 놓친 대화도 열쇠 없는 자리에서 찾는다.
+        # 다른 아이디면 잇지 않는다 - 같은 PC 의 다른 사람이 앞 사람의 열쇠 채널에 들어가고
+        # 그 기록을 받게 된다(H-A06, 12-16). 자동 재접속(_try_reconnect)은 늘 같은 사람이라 그대로 잇는다
         if (old is not None and getattr(old, "channel_keys", None)
                 and (old.host, old.port) == (self.session.host, self.session.port)
-                and old.protocol.name == self.session.protocol.name):
+                and old.protocol.name == self.session.protocol.name
+                and (old_user or "").casefold() == (request.user_id or "").casefold()):
             self.session.channel_keys.update(old.channel_keys)
         self._rebuild_relay()
         # '/'만 쳐도 명령 목록이 뜨게 - 지원 명령은 프로토콜마다 다르므로 코어에서 받아옴

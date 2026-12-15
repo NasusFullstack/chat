@@ -149,6 +149,40 @@ _sess.join_channel("#비밀방", "새열쇠")
 check("나와서 새 열쇠로 들어가면 새 열쇠를 기억한다", _sess.channel_key("#비밀방") == "새열쇠",
       _sess.channel_keys)
 
+# H-A06(12-16): 손으로 다시 로그인할 때 열쇠는 **같은 서버·같은 아이디**일 때만 잇는다
+from types import SimpleNamespace  # noqa: E402
+from gui.main_window import MainWindow  # noqa: E402
+
+
+class _KeyWin:
+    client = SimpleNamespace(send_irc=lambda line: None, send_cmd=lambda msg: None)
+    chat_page = SimpleNamespace(set_command_specs=lambda specs: None)
+
+    def _on_domain_event(self, event):
+        pass
+
+    def _rebuild_relay(self):
+        pass
+
+
+def _login_as(win, nick, host="home.pdlab.kr"):
+    MainWindow._start_session(win, SimpleNamespace(
+        is_irc=True, protocol="irc", host=host, port=6697, user_id=nick))
+
+
+_kw = _KeyWin()
+_login_as(_kw, "몽키")
+_kw.session.channel_keys["#비밀방"] = "열쇠1"
+_login_as(_kw, "몽키")
+check("같은 서버에 같은 아이디로 다시 들어가면 열쇠를 잇는다",
+      _kw.session.channel_key("#비밀방") == "열쇠1", _kw.session.channel_keys)
+_login_as(_kw, "두리")
+check("같은 서버라도 다른 아이디면 열쇠를 잇지 않는다",
+      _kw.session.channel_keys == {}, _kw.session.channel_keys)
+_kw.session.channel_keys["#비밀방"] = "열쇠2"
+_login_as(_kw, "두리", host="other.invalid")
+check("다른 서버면 열쇠를 잇지 않는다", _kw.session.channel_keys == {}, _kw.session.channel_keys)
+
 # ---------- 1-0) 받아오기: 경계 줄·모양 틀린 줄·늦게 온 옛 답은 버린다(B34) ----------
 class _Sig:
     def __init__(self):
