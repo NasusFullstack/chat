@@ -11,6 +11,10 @@ on:
       - '*.md'
   workflow_dispatch:
 
+# 빌드만 한다 - 저장소에 쓸 일이 없다(A28). 저장소 기본값이 쓰기여도 여기서는 읽기만
+permissions:
+  contents: read
+
 jobs:
   build-windows:
     runs-on: windows-latest
