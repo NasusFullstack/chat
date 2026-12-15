@@ -168,7 +168,8 @@ class ChatSession:
         # 두 프로토콜이 같은 프레이밍을 쓰기 때문에 이 한 곳만 거치면 됨
         kind, body = commands.classify_message(text)
         is_mention = (not mine) and self._is_mentioned(body)
-        self._emit(events.MessageReceived(channel, sender, body, mine, ts, is_mention, kind))
+        self._emit(events.MessageReceived(channel, sender, body, mine, ts, is_mention, kind,
+                                          record_history=record_history))
         if record_history and not self._server_keeps_history:
             self._history.append_message(
                 self.protocol.name, self.host, self.port, channel, sender, body, ts

@@ -119,6 +119,45 @@ check(f"열쇠 채널에 다시 들어갈 때 넣었던 열쇠를 쓴다({_sent[
 check("열쇠는 파일이 아니라 세션 메모리에만 있다", _sess.channel_keys == {"#비밀방": "열쇠1"},
       _sess.channel_keys)
 
+# ---------- 1-1-2) IRC 귓속말은 채널 기록(/logs)에 올리지 않는다(F27) ----------
+import irc_protocol as _irc  # noqa: E402
+from chat_core import events as _ev  # noqa: E402
+from gui import event_router as _router  # noqa: E402
+
+_got = []
+_ws = _build("irc", "home.pdlab.kr", 6697, transport=lambda p: None, on_event=_got.append,
+             history_store=NullHistoryStore())
+_ws.set_identity("몽키")
+_ws.active_channel = "#일반"
+_ws.handle_incoming(_irc.parse_line(":두리!u@h PRIVMSG 몽키 :둘만 아는 말"))
+_ws.handle_incoming(_irc.parse_line(":두리!u@h PRIVMSG #일반 :모두 듣는 말"))
+_msgs = [e for e in _got if isinstance(e, _ev.MessageReceived)]
+check("귓속말은 record_history=False, 채널 말은 True",
+      [(m.channel, m.record_history) for m in _msgs] == [("#일반", False), ("#일반", True)],
+      [(m.channel, m.sender, m.record_history) for m in _msgs])
+
+
+class _FakeView:
+    def __init__(self):
+        self.recorded = []
+        self.chat_page = self
+
+    def append_message(self, *a, **k):
+        pass
+
+    def record_chat_line(self, *a, **k):
+        self.recorded.append(a)
+
+    def notify_new_message(self, *a, **k):
+        pass
+
+
+_fv = _FakeView()
+for _m in _msgs:
+    _router._message_received(_fv, _m)
+check("화면에는 둘 다 보이되 /logs 로는 채널 말만 올라간다",
+      [r[2] for r in _fv.recorded] == ["모두 듣는 말"], _fv.recorded)
+
 # ---------- 1-2) 다 같이 쓰는 이모티콘 ----------
 check(f"이름에서 확장자를 뗀다({_short('웃음.png')})", _short("웃음.png") == "웃음")
 check("확장자가 없으면 그대로 둔다", _short("웃음") == "웃음")

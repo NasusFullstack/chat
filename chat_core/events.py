@@ -66,6 +66,10 @@ class MessageReceived:
     # commands.KIND_* - /me는 "action", /notice는 "notice", 평범한 채팅은 "chat".
     # 종류 판정은 코어가 하고 어댑터는 그리기만 함
     kind: str = "chat"
+    # 이 줄을 기록(로컬 기록·중계 /logs)에 남겨도 되는가. IRC 귓속말은 지금 보는 채널에
+    # **보이기만** 할 뿐 그 채널 말이 아니다 - 채널 기록에 올리면 그 방 사람 모두가 받아
+    # 간다(F27). 판단은 코어가 하고 어댑터는 따르기만 한다
+    record_history: bool = True
 
 
 @dataclass(frozen=True)

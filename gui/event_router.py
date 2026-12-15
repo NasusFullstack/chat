@@ -139,8 +139,10 @@ def _message_received(view, event):
         is_mention=event.is_mention, kind=event.kind,
     )
     # 받아본 줄을 중계 서버에 올린다 - 앱을 꺼둔 사람이 나중에 따라잡을 수 있게.
-    # 내가 보낸 것도 올린다(빠지면 남이 받아갈 기록에 구멍이 생긴다)
-    view.record_chat_line(event.channel, event.sender, event.text, event.ts, event.mine)
+    # 내가 보낸 것도 올린다(빠지면 남이 받아갈 기록에 구멍이 생긴다).
+    # **귓속말은 올리지 않는다** - 지금 보는 채널에 보일 뿐 그 방 말이 아니다(F27)
+    if event.record_history:
+        view.record_chat_line(event.channel, event.sender, event.text, event.ts, event.mine)
     if not event.mine:
         # 내가 보낸 건 알릴 이유가 없다. 창을 보고 있는지 판단은 창이 한다
         view.notify_new_message(event.sender, event.text, event.channel)
