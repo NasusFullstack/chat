@@ -54,12 +54,20 @@ def make_release_json(tag, assets):
     return _json.dumps({"tag_name": tag, "assets": assets}).encode("utf-8")
 
 
+def setup_asset(tag):
+    """새 앱이 받는 모양 - 우리 저장소 그 태그의 설치 파일 + 해시(R-06)."""
+    return {"name": updater.INSTALLER_ASSET_NAME,
+            "browser_download_url": (f"https://github.com/{updater.GITHUB_REPO}/releases/"
+                                     f"download/{tag}/{updater.INSTALLER_ASSET_NAME}"),
+            "digest": "sha256:" + "ab" * 32}
+
+
 orig_urlopen = updater.urllib.request.urlopen
 
 
 def fake_urlopen_new(req, timeout=None):
     return FakeResponse(make_release_json(NEW_TAG, [
-        {"name": updater.ASSET_NAME, "browser_download_url": "http://x/update.zip"},
+        setup_asset(NEW_TAG),
     ]))
 
 
@@ -87,7 +95,7 @@ checks.append(("3번(MAX_UPDATE_ATTEMPTS) 연속 시도 후에는 더 이상 업
 #      다른 버전까지 영구히 막지는 않음) ----
 def fake_urlopen_even_newer(req, timeout=None):
     return FakeResponse(make_release_json(EVEN_NEWER_TAG, [
-        {"name": updater.ASSET_NAME, "browser_download_url": "http://x/update2.zip"},
+        setup_asset(EVEN_NEWER_TAG),
     ]))
 
 

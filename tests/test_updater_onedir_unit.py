@@ -56,63 +56,99 @@ def make_release_json(tag, assets):
 
 orig_urlopen = updater.urllib.request.urlopen
 
-# ---- check_for_update: zip 자산을 올바르게 찾는지 ----
-def fake_urlopen_ok(req, timeout=None):
-    return FakeResponse(make_release_json(NEW_TAG, [
-        {"name": "FriendChat_Setup.exe", "browser_download_url": "http://x/setup.exe"},
-        {"name": updater.ASSET_NAME, "browser_download_url": "http://x/update.zip"},
-    ]))
+# ---- check_for_update: 우리 저장소 그 태그의 설치 파일 + 해시가 있어야 고른다 (R-06·A20) ----
+import hashlib  # noqa: E402
 
-
-# 지금 방식은 설치 파일이 기본이다(폴더 통째로 바꾸는 zip 방식은 파일이 하나라도
-# 열려 있으면 통째로 실패했다). 둘 다 올라와 있으면 설치 파일을 골라야 한다
-updater.urllib.request.urlopen = fake_urlopen_ok
-result = updater.check_for_update()
-checks.append(("둘 다 있으면 설치 파일을 고름",
-               result is not None and result["download_url"] == "http://x/setup.exe"
-               and result.get("kind") == "installer"))
-
-
-# 설치 파일이 없는 옛 릴리즈로 돌아가야 할 때는 zip으로 물러난다
-def fake_urlopen_zip_only(req, timeout=None):
-    return FakeResponse(make_release_json(NEW_TAG, [
-        {"name": updater.ASSET_NAME, "browser_download_url": "http://x/update.zip"},
-    ]))
-
-
-updater.urllib.request.urlopen = fake_urlopen_zip_only
-zip_only = updater.check_for_update()
-checks.append(("설치 파일이 없으면 zip으로 물러남",
-               zip_only is not None and zip_only["download_url"] == "http://x/update.zip"
-               and zip_only.get("kind") == "zip"))
-
-# ---- download_update: 정상 다운로드 ----
 big_payload = b"Z" * (updater.MIN_VALID_PACKAGE_BYTES + 500_000)
+BIG_SHA = hashlib.sha256(big_payload).hexdigest()
+SETUP_URL = (f"https://github.com/{updater.GITHUB_REPO}/releases/download/"
+             f"{NEW_TAG}/{updater.INSTALLER_ASSET_NAME}")
 
 
-def fake_urlopen_download(req, timeout=None):
-    return FakeResponse(big_payload, headers={"Content-Length": str(len(big_payload))})
+def answer(assets, **extra):
+    def fake(req, timeout=None):
+        body = {"tag_name": NEW_TAG, "assets": assets}
+        body.update(extra)
+        return FakeResponse(_json.dumps(body).encode("utf-8"))
+    return fake
 
 
-updater.urllib.request.urlopen = fake_urlopen_download
-path = updater.download_update("http://x/update.zip")
-checks.append(("정상 다운로드 시 파일이 생성되고 크기가 일치함", os.path.exists(path) and os.path.getsize(path) == len(big_payload)))
-checks.append(("다운로드 확장자가 .zip임", path.endswith(".zip")))
+SETUP = {"name": updater.INSTALLER_ASSET_NAME, "browser_download_url": SETUP_URL,
+         "digest": "sha256:" + BIG_SHA.upper()}
+ZIP = {"name": updater.ASSET_NAME, "browser_download_url": "https://github.com/x/update.zip"}
+
+updater.urllib.request.urlopen = answer([SETUP, ZIP])
+result = updater.check_for_update()
+checks.append(("설치 파일을 고르고 해시를 같이 넘긴다",
+               result is not None and result["download_url"] == SETUP_URL
+               and result.get("kind") == "installer" and result.get("sha256") == BIG_SHA))
+
+updater.urllib.request.urlopen = answer([ZIP])
+checks.append(("zip 만 있으면 자동으로 깔지 않는다(사용자 자료를 지우던 길, A20)",
+               updater.check_for_update() is None))
+
+updater.urllib.request.urlopen = answer([{k: v for k, v in SETUP.items() if k != "digest"}])
+checks.append(("해시가 없는 릴리스는 받지 않는다(R-06)", updater.check_for_update() is None))
+
+updater.urllib.request.urlopen = answer([dict(SETUP, browser_download_url="https://evil.example/FriendChat_Setup.exe")])
+checks.append(("우리 저장소 주소가 아니면 받지 않는다", updater.check_for_update() is None))
+
+updater.urllib.request.urlopen = answer([SETUP], prerelease=True)
+checks.append(("시험판(prerelease) 표시가 있으면 안 받는다", updater.check_for_update() is None))
+
+for broken in (b"[]", b'{"tag_name": 5, "assets": []}', b'{"tag_name": "v9.0.0", "assets": "x"}',
+               '{"tag_name": "v٢.0.0", "assets": []}'.encode("utf-8")):
+    updater.urllib.request.urlopen = lambda req, timeout=None, b=broken: FakeResponse(b)
+    try:
+        ok = updater.check_for_update() is None
+    except Exception:  # noqa: BLE001
+        ok = False
+    checks.append((f"이상한 응답에도 죽지 않는다({broken[:30]!r})", ok))
+
+
+# ---- download_update: 해시가 맞아야 남긴다 ----
+class FinalResponse(FakeResponse):
+    def __init__(self, payload, url, headers=None):
+        super().__init__(payload, headers)
+        self._url = url
+
+    def geturl(self):
+        return self._url
+
+
+def fake_download(payload, final=SETUP_URL):
+    return lambda req, timeout=None: FinalResponse(
+        payload, final, headers={"Content-Length": str(len(payload))})
+
+
+updater.urllib.request.urlopen = fake_download(big_payload)
+path = updater.download_update(SETUP_URL, suffix=".exe", sha256=BIG_SHA)
+checks.append(("해시가 맞으면 파일이 남고 크기가 같다",
+               os.path.exists(path) and os.path.getsize(path) == len(big_payload)))
+checks.append(("다운로드 확장자가 .exe 임", path.endswith(".exe")))
 os.remove(path)
 
-# ---- download_update: 너무 작은 다운로드는 거부 ----
-def fake_urlopen_small(req, timeout=None):
-    small = b"tiny"
-    return FakeResponse(small, headers={"Content-Length": str(len(small))})
+
+def refused(**kw):
+    try:
+        updater.download_update(**kw)
+    except ValueError:
+        return True
+    return False
 
 
-updater.urllib.request.urlopen = fake_urlopen_small
-raised = False
-try:
-    updater.download_update("http://x/update.zip")
-except ValueError:
-    raised = True
-checks.append(("패키지 최소 크기(20MB) 미만이면 예외 발생", raised))
+updater.urllib.request.urlopen = fake_download(big_payload[:-1] + b"Y")
+checks.append(("해시가 다르면 버린다", refused(download_url=SETUP_URL, sha256=BIG_SHA)))
+checks.append(("해시를 안 주면 받지 않는다", refused(download_url=SETUP_URL)))
+checks.append(("https GitHub 주소가 아니면 받지 않는다",
+               refused(download_url="http://x/update.exe", sha256=BIG_SHA)))
+updater.urllib.request.urlopen = fake_download(big_payload, final="https://evil.example/a.exe")
+checks.append(("다른 곳으로 넘겨지면 받지 않는다", refused(download_url=SETUP_URL, sha256=BIG_SHA)))
+
+small = b"tiny"
+updater.urllib.request.urlopen = fake_download(small)
+checks.append(("패키지 최소 크기(20MB) 미만이면 예외 발생",
+               refused(download_url=SETUP_URL, sha256=hashlib.sha256(small).hexdigest())))
 
 updater.urllib.request.urlopen = orig_urlopen
 
