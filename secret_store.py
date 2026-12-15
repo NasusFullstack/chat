@@ -72,7 +72,3 @@ def unprotect(stored: str) -> str:
             return ""
     # 예전 버전이 글자 그대로 저장해둔 값 - 다음 저장 때 보호된 형태로 바뀐다
     return stored
-
-
-def is_protected(stored: str) -> bool:
-    return bool(stored) and stored.startswith((DPAPI_PREFIX, WEAK_PREFIX))

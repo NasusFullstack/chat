@@ -299,7 +299,7 @@ id는 조용히 무시되므로 구버전 클라이언트가 같은 채널에 �
 
 ## 상태의 단일 출처 (중복 보관 금지)
 
-`MainWindow`는 `my_id` / `_protocol_mode` / `_my_avatar_b64` / `pending_mode`를 **직접 갖지
+`MainWindow`는 `my_id` / `_protocol_mode` / `_my_avatar_b64`를 **직접 갖지
 않고 세션에서 파생**시킨다(전부 `@property`). 예전엔 세션과 윈도우가 같은 사실을 각자
 기억해서 어긋날 여지가 있었다. 새 상태를 추가할 때도 "이미 세션이 아는 사실인가"를 먼저
 확인할 것.

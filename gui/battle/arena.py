@@ -57,10 +57,6 @@ CRASH_SPIN_STEP = 2
 RESEND_TICKS = 29
 
 # 물들인 배 그림을 보관해 두는 한도. 무지개는 색이 계속 바뀌어 끝없이 쌓이므로 상한을 둔다
-# 색을 얼마나 밝혀서 곱할지(100이 원래 색). 원본이 중간 밝기라 그냥 곱하면 시커메진다
-TINT_LIGHTEN = 185
-# 어두운 부분을 얼마나 살릴지(클수록 옅게 얹는다)
-TINT_LIFT = 280
 TINT_CACHE_LIMIT = 256
 _TINT_CACHE = {}
 
@@ -177,13 +173,6 @@ class BattleArena(QWidget):
     @property
     def is_active(self) -> bool:
         return self._battle is not None and self.isVisible()
-
-    def scores(self):
-        """자리 -> (이름, 격추, 당한 수). 전투가 끝나고 보여줄 때 쓴다."""
-        if self._battle is None:
-            return {}
-        return {slot: (self._names.get(slot, "?"), ship.kills, ship.deaths)
-                for slot, ship in self._battle.ships.items()}
 
     # ---------- 중계에서 오는 것 ----------
     def apply_peer_input(self, slot: int, _tick: int, keys: int):

@@ -405,9 +405,6 @@ class MainWindow(QMainWindow):
     @property
     def _my_avatar_b64(self) -> str | None:
         return self.session.avatars.get(self.session.my_id)
-    @property
-    def pending_mode(self) -> str:
-        return self.session.pending_auth_mode
     # ---------------- 화면 흐름 (시작 -> 로그인 -> 채널 -> 채팅) ----------------
 
     def start_boot_sequence(self):

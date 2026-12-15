@@ -607,12 +607,6 @@ class ChatPage(QWidget):
         """안 보는 채널에 새 메시지가 왔을 때 - 표시는 사이드바가 담당한다."""
         self.channel_sidebar.mark_unread(channel)
 
-    def _stop_blink(self, channel: str):
-        self.channel_sidebar.stop_blink(channel)
-
-    def _submit(self):
-        self.message_input.submit()
-
     def _on_input_submitted(self, text: str):
         """입력줄에서 올라온 글자를 그대로 상위(MainWindow -> ChatSession)로 넘김.
 
@@ -643,9 +637,6 @@ class ChatPage(QWidget):
             return list(self._command_tokens)
         members = self.member_panel.members_of(self._active_channel)
         return ["@" + self._display_name_for(uid) for uid in members if uid != self.my_id]
-
-    def _completion_token(self):
-        return self.message_input.completion_token()
 
     def _update_completer(self, text: str = ""):
         self.message_input._update_completer(text)

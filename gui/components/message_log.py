@@ -229,10 +229,6 @@ class ChannelLogView(QScrollArea):
         if forced or was_at_bottom:
             bar.setValue(maximum)
 
-    def _at_bottom(self) -> bool:
-        bar = self.verticalScrollBar()
-        return bar.value() >= bar.maximum() - STICK_TO_BOTTOM_SLACK_PX
-
     def scroll_to_bottom(self):
         """맨 아래로 내려감(채널을 새로 열 때, 내가 메시지를 보냈을 때 등)."""
         bar = self.verticalScrollBar()
@@ -240,10 +236,6 @@ class ChannelLogView(QScrollArea):
         bar.setValue(bar.maximum())
         # 내 메시지가 서버를 돌아 조금 늦게 도착해도 그때 다시 따라 내려가게
         self._force_follow_once = True
-
-    def is_following_bottom(self) -> bool:
-        """지금 최신 대화를 보고 있는가(= 새 메시지가 오면 따라 내려갈 상태인가)."""
-        return self._at_bottom()
 
     def _effective_width(self) -> int:
         """메시지 하나가 쓸 수 있는 폭 - 이 스크롤 영역의 좌우 여백을 뺀 값.

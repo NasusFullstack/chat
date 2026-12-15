@@ -250,6 +250,3 @@ class MessageInput(QWidget):
         self.line.setText(new_text)
         self.line.setCursorPosition(self._completion_start + len(chosen) + 1)
         self._completion_start = -1
-
-    def popup_visible(self) -> bool:
-        return self._completer.popup().isVisible()
