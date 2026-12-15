@@ -45,6 +45,9 @@ class ClientProbeController(QObject):
         self._channel_probed: dict[str, float] = {}
         self._retry_scheduled: set[str] = set()
         self._probe_refused_at = 0.0
+        # reset() 할 때마다 늘어난다. 예약해 둔 재확인이 서버가 바뀐 뒤에 깨어나면
+        # 옛 세션으로 묻지 않게 한다(창에 있을 때는 그때의 self.session 을 썼다)
+        self._generation = 0
 
     def reset(self):
         """서버가 바뀌면 사람도 프로그램도 다른 세상이다 - 전부 잊는다."""
@@ -54,6 +57,7 @@ class ClientProbeController(QObject):
         self._channel_probed.clear()
         self._retry_scheduled.clear()
         self._probe_refused_at = 0.0
+        self._generation += 1
 
     # 서버가 "그런 요청은 못 받는다"고 알려주는 말들. 서버마다 문구가 달라서 표로 둔다.
     # (실제로 UnrealIRCd가 "Multi-target messaging is not allowed"로 거절했고,
@@ -149,19 +153,27 @@ class ClientProbeController(QObject):
             # 지금은 참고 나중에 한 번 더 본다. 이 예약이 없으면, 쿨타임 동안 들어온
             # 사람들은 그 뒤로 아무도 들락거리지 않는 한 영영 확인되지 않는다
             # (물어보는 계기가 '참여자 목록이 바뀔 때'뿐이므로)
-            self._schedule_channel_retry(channel, remaining)
+            self._schedule_channel_retry(session, host, channel, remaining)
             return
         self._channel_probed[channel] = time.time()
         already.update(ask)          # 이번 한 줄로 이 사람들에게는 물어본 셈이다
         session.request_client_versions_in_channel(channel)
 
-    def _schedule_channel_retry(self, channel: str, after_sec: float):
-        """쿨타임이 풀리는 시점에 한 번만 다시 살피도록 예약한다."""
+    def _schedule_channel_retry(self, session, host: str, channel: str, after_sec: float):
+        """쿨타임이 풀리는 시점에 한 번만 다시 살피도록 예약한다.
+
+        session·host 를 받아서 넘긴다. 창에서 이 파일로 옮길 때(facc0bc) 안쪽 run() 이
+        창의 self.session 대신 정의되지 않은 session·host 를 부르게 되어, 예약이
+        깨어나는 순간 NameError 가 났다(ASK_OVER_IRC 가 꺼져 있어 지금은 안 지나는 길).
+        """
         if channel in self._retry_scheduled:
             return   # 이미 예약돼 있음 - 여러 명이 몰려 들어와도 예약은 하나면 된다
         self._retry_scheduled.add(channel)
+        generation = self._generation
 
         def run():
+            if generation != self._generation:
+                return      # 그 사이 서버가 바뀌었다(reset) - 옛 세션으로 묻지 않는다
             self._retry_scheduled.discard(channel)
             self.probe(session, host, channel)
 
