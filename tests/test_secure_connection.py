@@ -191,6 +191,13 @@ _big._buffer = b"x" * (_netmod.MAX_PENDING_LINE_BYTES + 1)
 _big.readAll = lambda: b""
 _big._on_ready_read()
 check("줄 끝 없이 상한을 넘으면 끊고 알린다", _fails and _big._buffer == b"", _fails)
+# H-A10(12-16): 앞에 정상 줄이 하나 섞여 있어도 뒤에 붙은 너무 긴 줄은 잡는다
+_fails.clear()
+_big._buffer = b'{"type": "ok"}\n' + b"x" * (_netmod.MAX_PENDING_LINE_BYTES + 1)
+_big._on_ready_read()
+check("정상 줄 뒤에 붙은 너무 긴 줄도 끊고 알린다", _fails and _big._buffer == b"", _fails)
+_fails.clear()
+_got_msgs.clear()
 _big._buffer = b'[1, 2]\n"text"\n{"type": "ok"}\n'
 _big._process_custom_buffer()
 check("dict 아닌 JSON 줄은 버린다", _got_msgs == [{"type": "ok"}], _got_msgs)

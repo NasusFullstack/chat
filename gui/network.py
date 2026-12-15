@@ -148,7 +148,10 @@ class ChatClient(QSslSocket):
         # "얼마나 조용했는가"가 연결이 살아 있는지 판단하는 유일한 근거다
         self.last_rx_at = time.time()
         self._buffer += bytes(self.readAll())
-        if len(self._buffer) > MAX_PENDING_LINE_BYTES and b"\n" not in self._buffer:
+        # 줄 하나하나를 잰다 - 앞에 정상 줄 끝이 하나 섞여 있으면 뒤에 끝없이 붙는 줄을
+        # 못 잡았다(H-A10, 12-16). 쪼개 보는 것은 4MB 를 넘었을 때만 한다
+        if len(self._buffer) > MAX_PENDING_LINE_BYTES and any(
+                len(part) > MAX_PENDING_LINE_BYTES for part in self._buffer.split(b"\n")):
             # 줄 끝 없이 계속 오는 것은 정상 서버가 아니다. 메모리만 끝없이 먹으므로
             # 끊는다(A40 고쳐서 - 정상 IRC 줄은 512바이트, 자체 서버의 기록 묶음 줄도 이보다 훨씬 작다)
             self._buffer = b""
