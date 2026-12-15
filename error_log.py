@@ -52,7 +52,8 @@ def log_text(text: str, tag: str = "오류"):
         with _lock:
             try:
                 if os.path.exists(path) and os.path.getsize(path) > MAX_BYTES:
-                    os.remove(path)
+                    with open(path, "r+b") as target:
+                        target.truncate(0)
             except OSError:
                 pass
             stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")

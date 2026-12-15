@@ -79,6 +79,8 @@ class ChatLogSync(QObject):
         self._manager = QNetworkAccessManager(self)
         self._queued: dict[str, list[dict]] = {}
         self._recent: dict[str, list[dict]] = {}   # seq를 매기려고 최근 줄만 기억
+        # 채널마다 마지막으로 보낸 받아오기 요청 - 늦게 온 옛 답은 버린다(B34)
+        self._fetching: dict[str, object] = {}
         self._timer = QTimer(self)
         self._timer.setInterval(FLUSH_MS)
         self._timer.timeout.connect(self.flush)
@@ -155,7 +157,10 @@ class ChatLogSync(QObject):
     # ---------------------------------------------------------- 받아오기
     def fetch(self, channel: str, since: float):
         """마지막으로 본 시각 뒤엣것을 받아온다. 끝나면 missed(채널, 줄들)."""
-        url = f"{relay.LOGS_URL}/{self._room(channel)}?since={since:.3f}"
+        # 시각을 셋째 자리로 반올림하면 경계의 줄이 한 번 더 오거나(내림) 빠졌다(올림).
+        # 받은 그대로 보낸다(B34)
+        url = f"{relay.LOGS_URL}/{self._room(channel)}?since={float(since)!r}"
+        marker = self._fetching[channel] = object()
         reply = self._manager.get(QNetworkRequest(QUrl(url)))
         self._guard(reply)
 
@@ -164,11 +169,21 @@ class ChatLogSync(QObject):
             if reply.error() == reply.NetworkError.NoError:
                 try:
                     answer = json.loads(bytes(reply.readAll()).decode("utf-8"))
-                    lines = [line for line in answer.get("lines", [])
-                             if isinstance(line, dict) and line.get("text")]
-                except (ValueError, UnicodeDecodeError):
+                    rows = answer.get("lines") if isinstance(answer, dict) else None
+                    # 모양이 맞고 since 뒤엣것만(옛 서버가 경계 줄을 다시 줘도 두 번 안 보이게).
+                    # 시각 상한은 두지 않는다 - 친구 PC 시계가 빠르면 그 말이 통째로 빠진다
+                    lines = [line for line in rows
+                             if isinstance(line, dict) and isinstance(line.get("text"), str)
+                             and line["text"] and isinstance(line.get("sender", ""), str)
+                             and isinstance(line.get("ts"), (int, float))
+                             and not isinstance(line.get("ts"), bool)
+                             and line["ts"] > since] if isinstance(rows, list) else []
+                except (ValueError, UnicodeDecodeError, RecursionError):
                     lines = []
             reply.deleteLater()
+            if self._fetching.get(channel) is not marker:
+                return          # 같은 채널에 더 새 요청이 나갔다 - 늦게 온 옛 답은 버린다
+            self._fetching.pop(channel, None)
             if lines:
                 lines.sort(key=lambda line: line.get("ts", 0))
                 self.missed.emit(channel, lines)
@@ -207,4 +222,5 @@ class ChatLogSync(QObject):
 
     def stop(self):
         """앱을 닫을 때 - 모아둔 것을 마지막으로 밀어낸다."""
+        self._fetching.clear()      # 닫는 중에 온 받아오기 답은 버린다
         self.flush()

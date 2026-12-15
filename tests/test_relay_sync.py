@@ -119,6 +119,79 @@ check(f"열쇠 채널에 다시 들어갈 때 넣었던 열쇠를 쓴다({_sent[
 check("열쇠는 파일이 아니라 세션 메모리에만 있다", _sess.channel_keys == {"#비밀방": "열쇠1"},
       _sess.channel_keys)
 
+# ---------- 1-0) 받아오기: 경계 줄·모양 틀린 줄·늦게 온 옛 답은 버린다(B34) ----------
+class _Sig:
+    def __init__(self):
+        self.calls = []
+
+    def connect(self, fn):
+        self.calls.append(fn)
+
+    def fire(self):
+        for fn in self.calls:
+            fn()
+
+
+class _Reply:
+    class NetworkError:
+        NoError = 0
+
+    def __init__(self, body):
+        self.body, self.finished = body, _Sig()
+
+    def error(self):
+        return 0
+
+    def readAll(self):
+        return self.body
+
+    def abort(self):
+        pass
+
+    def deleteLater(self):
+        pass
+
+
+class _Manager:
+    def __init__(self):
+        self.replies, self.urls = [], []
+
+    def get(self, request):
+        self.urls.append(request.url().toString())
+        reply = _Reply(self.next_body)
+        self.replies.append(reply)
+        return reply
+
+
+_fsync = ChatLogSync("irc", "test.invalid", 6697)
+_fsync._manager = _Manager()
+_got = []
+_fsync.missed.connect(lambda ch, lines: _got.append((ch, [l["text"] for l in lines])))
+_fsync._manager.next_body = json.dumps({"lines": [
+    {"sender": "a", "text": "경계", "ts": 100.123456},      # since 와 같다 - 이미 본 줄
+    {"sender": "a", "text": "새 줄", "ts": 100.5},
+    {"sender": "a", "text": "", "ts": 101},
+    {"sender": "a", "text": "시각없음"},
+    "엉뚱한 값"]}).encode()
+_fsync.fetch("#방", 100.123456)
+check("시각을 반올림하지 않고 그대로 묻는다", "since=100.123456" in _fsync._manager.urls[-1],
+      _fsync._manager.urls[-1])
+_fsync._manager.next_body = json.dumps({"lines": [{"sender": "b", "text": "더 새 답", "ts": 200}]}).encode()
+_fsync.fetch("#방", 150)
+_fsync._manager.replies[1].finished.fire()      # 새 요청의 답이 먼저 온다
+_fsync._manager.replies[0].finished.fire()      # 옛 요청의 답이 늦게 온다
+check("늦게 온 옛 답은 버리고 새 답만 쓴다", _got == [("#방", ["더 새 답"])], _got)
+_got.clear()
+_fsync._manager.next_body = json.dumps({"lines": [
+    {"sender": "a", "text": "경계", "ts": 100.123456},
+    {"sender": "a", "text": "새 줄", "ts": 100.5},
+    {"sender": "a", "text": "", "ts": 101},
+    {"sender": "a", "text": "시각없음"}, 7]}).encode()
+_fsync.fetch("#방", 100.123456)
+_fsync._manager.replies[-1].finished.fire()
+check("경계 줄·빈 줄·시각 없는 줄·모양 틀린 줄은 뺀다", _got == [("#방", ["새 줄"])], _got)
+_fsync._timer.stop()
+
 # ---------- 1-1-1) 오류 기록에는 받은 줄의 본문을 안 남긴다(R-16) ----------
 from gui import event_router as _router_mod  # noqa: E402
 _d = [_router_mod.diag_line(x) for x in (
