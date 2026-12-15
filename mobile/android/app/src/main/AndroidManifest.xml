@@ -14,11 +14,14 @@
          대신 카카오톡과 같은 길로 간다 - 서버가 푸시로 깨워주는 방식(FCM).
          자세한 것은 mobile/README.md -->
 
+    <!-- **평문 HTTP 는 막는다**(A-015 8번, A39). 앱이 쓰는 주소(중계 서버·GitHub 업데이트)는
+         전부 https 다. 남이 보낸 http:// 그림 주소만 못 불러온다(깨진 그림 표시).
+         IRC 평문 접속(6667)은 HTTP 가 아니라 이 설정과 상관없다 -->
     <application
         android:label="춥채팅"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

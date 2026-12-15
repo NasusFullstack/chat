@@ -59,13 +59,16 @@ android {
 
     buildTypes {
         release {
-            // 서명 정보가 없으면 디버그 키로 떨어진다. 그래야 키 없는 사람도
-            // `flutter run --release` 로 돌려볼 수 있다 - 다만 그렇게 만든 APK는
-            // 배포하면 안 된다(도장이 달라서 업데이트가 안 깔린다)
-            signingConfig = if (keyPropsFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            // **키가 없으면 디버그 키로 몰래 떨어지지 않는다**(A-015 8번, A38). 예전엔 CI 에서
+            // 비밀값이 빠져도 디버그 키로 서명된 APK 가 그대로 나갈 수 있었다 - 그 APK 는
+            // 덮어쓰기 설치가 안 된다(도장이 달라서). 이제 키가 없으면 release 빌드가
+            // "SigningConfig release is missing storeFile" 로 멈춘다.
+            // 키 없이 release 를 돌려 보고 싶으면 일부러 켠다(배포 금지):
+            //   flutter build apk --release -P chupchatDebugSign=true
+            signingConfig = when {
+                keyPropsFile.exists() -> signingConfigs.getByName("release")
+                project.hasProperty("chupchatDebugSign") -> signingConfigs.getByName("debug")
+                else -> signingConfigs.getByName("release")
             }
         }
     }
