@@ -1064,9 +1064,11 @@ class MainWindow(QMainWindow):
         self.chat_page.reset()
         self._probe_ctl.reset()   # 서버가 바뀌면 사람도 프로그램도 다른 세상이다
         # 메모리에 남은 비밀번호·채널 열쇠는 비운다(다음 계정으로 새지 않게 - F05·A42).
-        # 로그인 칸의 비밀번호는 둔다(같은 서버에 다시 들어가기 편하게). 주소·포트·종류를
-        # 바꾸면 그때 칸이 비워진다(login_page)
+        # **로그인 칸의 비밀번호도 비운다**(A-015 5번) - 같은 PC를 다른 사람이 쓰면 로그인
+        # 화면에 남은 비밀번호로 그대로 들어갈 수 있었다. 같은 서버로 다시 들어갈 때는
+        # 비밀번호를 다시 친다. "비밀번호 기억"으로 저장한 값은 그대로다(다음 실행 때 채움)
         self._pending_password = ""
+        self.login_page.pw_input.clear()
         self.channel_page.key_input.clear()
         self.login_page.show_status("")
         self.stack.setCurrentWidget(self.login_page)

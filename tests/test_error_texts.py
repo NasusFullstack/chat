@@ -174,6 +174,11 @@ w8._pending_password = "secret8"
 w8._handle_back_to_login()
 app.processEvents()
 checks.append(("로그아웃하면 메모리의 비밀번호는 비운다", w8._pending_password == ""))
+checks.append(("로그아웃하면 로그인 칸의 비밀번호도 비운다(A-015 5번)",
+               w8.login_page.pw_input.text() == ""))
+checks.append(("로그아웃해도 주소·이름 칸은 남는다",
+               w8.login_page.host_input.text() == "127.0.0.2"
+               and w8.login_page.user_input.text() == "u8"))
 
 # ===== 9) 붙는 중이면 자동 로그인을 또 보내지 않는다(A35) =====
 w9, _ = make_window()
