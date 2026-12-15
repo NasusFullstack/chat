@@ -642,6 +642,12 @@ class MainWindow(QMainWindow):
             return False
         if str(self.login_page.port_input.text()).strip() != DEFAULT_SSL_PORT:
             return False       # 사용자가 직접 넣은 포트는 우리가 바꾸지 않는다
+        if self._reconnect.active:
+            return False       # 다시 붙는 중에는 방금까지 되던 설정을 바꾸지 않는다
+        if self._has_password():
+            # 비밀번호(PASS/SASL/NickServ)가 있으면 평문으로 내려가지 않는다. 내려가면
+            # 비밀번호가 그대로 보이는 채로 나간다(R-01)
+            return False
         self._plain_fallback_tried = True
         self.login_page.ssl_checkbox.setChecked(False)
         self.login_page.port_input.setText(DEFAULT_PLAIN_PORT)
@@ -649,6 +655,11 @@ class MainWindow(QMainWindow):
             "보안 접속이 막혀 일반 접속으로 다시 시도합니다...", error=False)
         QTimer.singleShot(0, lambda: self._handle_login_submit(self._auth_mode or "login"))
         return True
+
+    def _has_password(self) -> bool:
+        """이번 접속에 비밀번호가 실려 있는가(화면 칸 또는 기억해 둔 값)."""
+        return bool(getattr(self, "_pending_password", "")
+                    or self.login_page.pw_input.text())
 
     def _on_connected(self):
         # 소켓/TLS 연결은 끝났지만 아직 로그인 응답을 못 받은 상태이므로 취소/타임아웃을
@@ -693,6 +704,10 @@ class MainWindow(QMainWindow):
             # 포트가 막힌 네트워크에서는 거절도 안 오고 그냥 조용히 시간만 흐른다.
             # 그래서 이 경로가 '학교 와이파이에서 안 된다'의 실제 모습이다
             timeout_message = f"연결 시간이 초과되었습니다. ({CONNECT_TIMEOUT_MS // 1000}초)"
+            if self._pending_ssl and self._has_password():
+                timeout_message += (
+                    " 비밀번호가 있어서 암호화 안 된 접속으로는 바꾸지 않았습니다."
+                    " 학교·회사 와이파이라면 휴대폰 핫스팟으로 해 보세요.")
             self.login_page.show_status(timeout_message)
             self._diagnose_network(timeout_message)
     def _on_connection_failed(self, err: str):

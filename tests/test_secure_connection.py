@@ -100,6 +100,19 @@ check("거절하면 신뢰 목록에 남지 않는다",
 
 # ---------- 5) 보안 포트가 막힌 곳 대비 ----------
 check("보안 접속이 막히면 평문으로 한 번 물러난다", hasattr(window, "_try_plain_fallback"))
+# 비밀번호가 있으면 물러나지 않는다(R-01) - 내려가면 비밀번호가 그대로 보인 채 나간다
+window._plain_fallback_tried = False
+page.ssl_checkbox.setChecked(True)
+page.port_input.setText(g.DEFAULT_SSL_PORT)
+page.pw_input.setText("nickserv비번")
+check("비밀번호가 화면에 있으면 물러나지 않는다", window._try_plain_fallback() is False)
+check("물러나지 않았으니 보안 포트 그대로", page.port_input.text() == g.DEFAULT_SSL_PORT
+      and page.ssl_checkbox.isChecked(), page.port_input.text())
+page.pw_input.setText("")
+window._pending_password = "기억해둔비번"
+check("기억해 둔 비밀번호가 있어도 물러나지 않는다", window._try_plain_fallback() is False)
+window._pending_password = ""
+
 window._plain_fallback_tried = False
 page.ssl_checkbox.setChecked(True)
 page.port_input.setText(g.DEFAULT_SSL_PORT)

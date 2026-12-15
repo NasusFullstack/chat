@@ -127,7 +127,6 @@ def _friendly_connection_error(err: str, use_ssl: bool, cert_pinned: bool) -> st
             "SSL 인증서를 신뢰할 수 없어 연결에 실패했습니다. "
             "개인 서버는 정식 인증기관이 아닌 자체 서명(self-signed) 인증서를 쓰는 경우가 많아요. "
             "서버 관리자에게 cert.pem 파일을 받아 위 'cert.pem 경로'에 등록하면 해결됩니다. "
-            "그럴 수 없고 서버를 신뢰한다면 SSL을 끄고 평문 포트로 접속해보세요. "
             f"(원본 오류: {err})"
         )
     return f"연결 실패: {err}"
