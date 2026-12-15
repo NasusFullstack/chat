@@ -90,7 +90,7 @@ def _channel_joined(view, event):
     # 대화가 두 번 보임(입장 응답이 늦게 오므로 시간 기준 플래그로는 못 거름)
     rejoining = view.chat_page.has_channel(event.channel)
     first_time = view.current_page() is view.channel_page
-    view.chat_page.add_channel(event.channel, activate=True)
+    view.chat_page.add_channel(event.channel, activate=not rejoining)
     if first_time:
         view.show_page(view.chat_page)
         view.chat_page.focus_input()

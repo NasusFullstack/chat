@@ -325,7 +325,7 @@ class LoginPage(QWidget):
         protocol = self.protocol_combo.currentData()
         server_registry.add_server(name, host, port, cert_path, ssl=use_ssl, protocol=protocol)
         self._reload_servers(select_name=name)
-        self.show_status(f"'{name}' 서버가 등록되었습니다. 다음부터 목록에서 바로 선택할 수 있어요.")
+        self.show_status(f"'{name}' 서버가 등록되었습니다. 다음부터 목록에서 바로 선택할 수 있어요.", error=False)
 
     def _delete_server(self):
         import gui_client  # 지연 import - 이유는 파일 맨 위 docstring 참고
@@ -337,7 +337,7 @@ class LoginPage(QWidget):
             return
         server_registry.remove_server(data["name"])
         self._reload_servers()
-        self.show_status(f"'{data['name']}' 서버를 삭제했습니다.")
+        self.show_status(f"'{data['name']}' 서버를 삭제했습니다.", error=False)
 
     def _browse_cert(self):
         path, _ = QFileDialog.getOpenFileName(self, "cert.pem 선택", "", "PEM Files (*.pem);;All Files (*)")

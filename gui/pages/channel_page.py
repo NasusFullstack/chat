@@ -50,6 +50,7 @@ class ChannelPage(QWidget):
         self.key_input.setPlaceholderText("채널 비밀번호 (선택)")
         self.key_input.setEchoMode(QLineEdit.EchoMode.Password)
         self.key_input.returnPressed.connect(lambda: self.on_submit("join"))
+        self.channel_input.textChanged.connect(self.key_input.clear)
         box.addWidget(self.key_input)
 
         btn_row = QHBoxLayout()

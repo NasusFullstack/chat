@@ -202,6 +202,7 @@ only_msg = compose_notification(one, False, "message")
 nothing = compose_notification(one, False, "none")
 checks.append((f"전부 표시{full}", "앨리스" in full[0] and "비밀" in full[1]))
 checks.append((f"사람만 표시{only_sender}", "앨리스" in only_sender[0] and "비밀" not in only_sender[1]))
+checks.append((f"사람만 표시면 채널 이름도 가린다(F08){only_sender}", "#일반" not in only_sender[0]))
 checks.append((f"메시지만 표시{only_msg}", "앨리스" not in only_msg[0] and "비밀" in only_msg[1]))
 checks.append((f"모두 숨김{nothing}", "앨리스" not in nothing[0] and "비밀" not in nothing[1]))
 

@@ -54,7 +54,7 @@ def compose_notification(items: list, preview: bool, detail: str) -> tuple[str, 
     show_body = preview or detail == "message"
 
     if show_sender:
-        title = f"{sender} ({channel})" if channel else sender
+        title = f"{sender} ({channel})" if preview and channel else sender
     else:
         title = HIDDEN_TITLE
 
