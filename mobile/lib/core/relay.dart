@@ -48,8 +48,17 @@ String _place(String kind, String protocol, String host, int port, String name) 
 }
 
 /// 그 서버 그 채널의 기록이 쌓이는 자리.
-String roomId(String protocol, String host, int port, String channel) =>
-    _place('room', protocol, host, port, channel);
+///
+/// **열쇠(채널 비밀번호)가 있는 채널은 열쇠까지 넣어 다른 자리로 보낸다**(R-02, 12-15).
+/// 열쇠를 모르는 사람이 이름만으로 그 채널 기록을 받아 보지 못하게. 열쇠는 그대로 보내지
+/// 않고 요약(sha256 앞 16자)만 섞는다. PC `relay.room_id` 와 같아야 한다(relay_cases.json).
+String roomId(String protocol, String host, int port, String channel,
+    [String key = '']) {
+  final name = key.isEmpty
+      ? channel
+      : '$channel|${sha256.convert(utf8.encode(key)).toString().substring(0, 16)}';
+  return _place('room', protocol, host, port, name);
+}
 
 /// 그 서버의 그 사람 프로필이 놓이는 자리.
 String whoId(String protocol, String host, int port, String nick) =>

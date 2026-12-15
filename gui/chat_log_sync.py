@@ -21,12 +21,21 @@
 "ㅋㅋ"를 두 번 치면 한 줄로 뭉칠 수 있다 - 창 안에서 몇 번째로 본 같은 말인지를 `seq`로
 붙여 보낸다. 두 번 본 사람은 0,1을 붙이고 한 번 본 사람은 0을 붙이므로 서로 어긋나지 않는다.
 
+## 열쇠 채널과 위조 가려내기 (R-02, 12-15)
+- 열쇠가 있는 채널은 열쇠까지 섞은 자리(`relay.room_id(..., key)`)에 올리고 받는다. 열쇠를
+  모르는 사람은 그 자리를 계산할 수 없다.
+- 내가 한 말에는 `who`(내 프로필 자리)를 붙이고, 올릴 때 프로필 표(token)를 머리에 실어
+  "말한 본인이 올렸다"를 서버가 확인하게 한다.
+- 받을 때 서버가 `seen`(올린 주소 수)·`own`(본인이 올렸나)을 주면 `is_vouched` 로 가린다.
+  옛 서버는 이 칸이 없다 - 그러면 예전처럼 다 믿는다.
+
 ## 못 올려도 아무 일도 안 일어나야 한다
 중계 서버는 있으면 좋은 것이지 없으면 안 되는 것이 아니다. 실패는 조용히 넘어가고
 채팅은 그대로 돌아간다.
 """
 import json
 import time
+from collections.abc import Callable
 
 from PySide6.QtCore import QByteArray, QObject, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
@@ -55,11 +64,18 @@ class ChatLogSync(QObject):
 
     missed = Signal(str, list)     # 채널, 놓쳤던 줄들(시간 순)
 
-    def __init__(self, protocol: str, host: str, port: int, parent=None):
+    def __init__(self, protocol: str, host: str, port: int, parent=None,
+                 key_for: Callable[[str], str] | None = None,
+                 token_for: Callable[[str], str] | None = None,
+                 me: Callable[[], str] | None = None):
         super().__init__(parent)
         self._protocol = protocol
         self._host = host
         self._port = port
+        # 채널 → 열쇠(없으면 ""), 내 프로필 자리 → 표(없으면 ""). 둘 다 없어도 예전처럼 돈다
+        self._key_for = key_for or (lambda channel: "")
+        self._token_for = token_for or (lambda who: "")
+        self._me = me or (lambda: "")      # 로그인한 내 이름(본인 표를 고르는 데)
         self._manager = QNetworkAccessManager(self)
         self._queued: dict[str, list[dict]] = {}
         self._recent: dict[str, list[dict]] = {}   # seq를 매기려고 최근 줄만 기억
@@ -68,13 +84,19 @@ class ChatLogSync(QObject):
         self._timer.timeout.connect(self.flush)
 
     # ------------------------------------------------------------ 올리기
-    def record(self, channel: str, sender: str, text: str, ts: float | None = None):
+    def who(self, nick: str) -> str:
+        return relay.who_id(self._protocol, self._host, self._port, nick)
+
+    def record(self, channel: str, sender: str, text: str, ts: float | None = None,
+               mine: bool = False):
         """받아본 줄 하나를 올릴 목록에 넣는다."""
         if not channel or not sender or not text:
             return
         when = time.time() if ts is None else float(ts)
         line = {"ts": when, "sender": sender, "text": text,
                 "seq": self._seq_for(channel, sender, text, when)}
+        if mine:
+            line["who"] = self.who(sender)     # "이건 내 말" - 서버가 표로 확인한다
         queue = self._queued.setdefault(channel, [])
         queue.append(line)
         if len(queue) > QUEUE_LIMIT:
@@ -115,6 +137,14 @@ class ChatLogSync(QObject):
         url = f"{relay.LOGS_URL}/{self._room(channel)}"
         request = QNetworkRequest(QUrl(url))
         request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
+        nick = self._me()
+        if nick:
+            me = self.who(nick)
+            token = self._token_for(me)
+            if token:
+                # 본인 확인용. 같은 중계 서버의 /profiles 에 이미 보내는 표다
+                request.setRawHeader(b"X-Chup-Who", me.encode("ascii"))
+                request.setRawHeader(b"X-Chup-Token", token.encode("utf-8"))
         body = QByteArray(json.dumps({"lines": lines}, ensure_ascii=False).encode("utf-8"))
         reply = self._manager.post(request, body)
         self._guard(reply)
@@ -147,7 +177,25 @@ class ChatLogSync(QObject):
 
     # ------------------------------------------------------------ 도구
     def _room(self, channel: str) -> str:
-        return relay.room_id(self._protocol, self._host, self._port, channel)
+        return relay.room_id(self._protocol, self._host, self._port, channel,
+                             self._key_for(channel))
+
+    def is_vouched(self, line: dict) -> bool:
+        """이 밀린 줄을 그대로 믿어도 되나(R-02).
+
+        새 서버는 `seen`(서로 다른 주소 몇 곳이 올렸나)과 `own`(말한 본인이 표로 확인하고
+        올렸나)을 준다. 두 곳 이상이 봤거나 본인이 올린 줄만 믿는다. 옛 서버는 이 칸이
+        없으므로 예전처럼 믿는다(새 앱이 옛 서버에서도 똑같이 돌게).
+        """
+        if "seen" not in line:
+            return True
+        try:
+            if int(line.get("seen", 0)) >= 2:
+                return True
+        except (TypeError, ValueError):
+            pass
+        sender = str(line.get("sender", ""))
+        return bool(line.get("own")) and line.get("who") == self.who(sender)
 
     def _guard(self, reply):
         """매달려 있지 않게 시간 제한을 건다."""

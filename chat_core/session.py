@@ -62,6 +62,9 @@ class ChatSession:
 
         self.my_id = ""
         self.joined_channels: set[str] = set()
+        # 들어갈 때 넣은 채널 열쇠(메모리에만, 파일에 안 적는다). 다시 들어갈 때와
+        # 놓친 대화 자리(relay.room_id)를 고를 때 쓴다
+        self.channel_keys: dict[str, str] = {}
         self.active_channel = ""
         self.members: dict[str, set[str]] = {}
         self.nicknames: dict[str, str] = {}
@@ -274,10 +277,29 @@ class ChatSession:
         self.protocol.start_auth(self, user_id, password, "register")
 
     def create_channel(self, channel: str, key: str = ""):
+        self._remember_key(channel, key)
         self.protocol.create_channel(self, channel, key)
 
     def join_channel(self, channel: str, key: str = ""):
+        """채널에 들어간다. 열쇠를 안 주면 **전에 그 채널에 넣었던 열쇠**를 쓴다
+        (다시 접속해서 저절로 들어갈 때 열쇠 채널만 빠지던 문제)."""
+        key = key or self.channel_key(channel)
+        self._remember_key(channel, key)
         self.protocol.join(self, channel, key)
+
+    def _key_name(self, channel: str) -> str:
+        # 서버 채팅 프로토콜에는 normalize_channel 이 없다 - 그때는 이름 그대로
+        normalize = getattr(self.protocol, "normalize_channel", None)
+        return (normalize(channel) if normalize else channel).casefold()
+
+    def _remember_key(self, channel: str, key: str):
+        if key and channel:
+            self.channel_keys[self._key_name(channel)] = key
+
+    def channel_key(self, channel: str) -> str:
+        if not channel:
+            return ""
+        return self.channel_keys.get(self._key_name(channel), "")
 
     def leave_channel(self, channel: str):
         self.protocol.leave(self, channel)

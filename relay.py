@@ -36,9 +36,17 @@ def _place(kind: str, protocol: str, host: str, port: int, name: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:ID_CHARS]
 
 
-def room_id(protocol: str, host: str, port: int, channel: str) -> str:
-    """그 서버 그 채널의 기록이 쌓이는 자리."""
-    return _place("room", protocol, host, port, channel)
+def room_id(protocol: str, host: str, port: int, channel: str, key: str = "") -> str:
+    """그 서버 그 채널의 기록이 쌓이는 자리.
+
+    **열쇠(채널 비밀번호)가 있는 채널은 열쇠까지 넣어 다른 자리로 보낸다**(R-02, 12-15).
+    전에는 채널 이름만으로 자리가 정해져서, 열쇠를 모르는 사람도 이름만 알면 그 채널의
+    하루치 기록을 받아 볼 수 있었다. 열쇠는 그대로 보내지 않고 요약(sha256 앞 16자)만 섞는다.
+    """
+    name = channel
+    if key:
+        name = f"{channel}|{hashlib.sha256(key.encode('utf-8')).hexdigest()[:16]}"
+    return _place("room", protocol, host, port, name)
 
 
 def who_id(protocol: str, host: str, port: int, nick: str) -> str:

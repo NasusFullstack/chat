@@ -139,11 +139,35 @@ class Who {
 
 /// ------------------------------------------------------------ 놓친 대화
 class ChatLogApi {
-  ChatLogApi(this.protocol, this.host, this.port);
+  ChatLogApi(this.protocol, this.host, this.port, {this.keyFor, this.identity});
 
   final String protocol;
   final String host;
   final int port;
+
+  /// 채널 → 들어갈 때 넣은 열쇠(없으면 ''). 열쇠 채널은 다른 자리에 올리고 받는다(R-02)
+  final String Function(String channel)? keyFor;
+
+  /// (내 이름, 프로필 표). 표가 있으면 올릴 때 "말한 본인"임을 서버가 확인할 수 있게
+  /// 머리에 싣는다(같은 중계 서버의 /profiles 에 이미 보내는 표다)
+  final (String, String) Function()? identity;
+
+  String _room(String channel) =>
+      relay.roomId(protocol, host, port, channel, keyFor?.call(channel) ?? '');
+
+  /// 이 밀린 줄을 그대로 믿어도 되나(R-02).
+  ///
+  /// 새 서버는 `seen`(서로 다른 주소 몇 곳이 올렸나)과 `own`(말한 본인이 표로 확인하고
+  /// 올렸나)을 준다. 두 곳 이상이 봤거나 본인이 올린 줄만 믿는다. 옛 서버는 이 칸이
+  /// 없으므로 예전처럼 믿는다.
+  bool isVouched(Map<String, Object?> line) {
+    if (!line.containsKey('seen')) return true;
+    final seen = line['seen'];
+    if (seen is num && seen >= 2) return true;
+    final sender = '${line['sender'] ?? ''}';
+    return line['own'] == true &&
+        line['who'] == relay.whoId(protocol, host, port, sender);
+  }
 
   final Map<String, List<Map<String, Object?>>> _queued = {};
   final Map<String, List<Map<String, Object?>>> _recent = {};
@@ -152,14 +176,28 @@ class ChatLogApi {
   ///
   /// 내가 보낸 것도 넣는다 - 빠지면 남이 받아갈 기록에 구멍이 생긴다("쟤 혼자
   /// 떠들었네"처럼 보인다).
-  void record(String channel, String sender, String text, double ts) {
+  void record(String channel, String sender, String text, double ts,
+      {bool mine = false}) {
     if (channel.isEmpty || sender.isEmpty || text.isEmpty) return;
     _queued.putIfAbsent(channel, () => []).add({
       'ts': ts,
       'sender': sender,
       'text': text,
       'seq': _seqFor(channel, sender, text, ts),
+      // "이건 내 말" - 서버가 프로필 표로 확인한다
+      if (mine) 'who': relay.whoId(protocol, host, port, sender),
     });
+  }
+
+  /// 올릴 때 붙이는 머리. 표가 없으면 예전과 같다.
+  Map<String, String> _headers() {
+    final headers = {'Content-Type': 'application/json'};
+    final me = identity?.call();
+    if (me != null && me.$1.isNotEmpty && me.$2.isNotEmpty) {
+      headers['X-Chup-Who'] = relay.whoId(protocol, host, port, me.$1);
+      headers['X-Chup-Token'] = me.$2;
+    }
+    return headers;
   }
 
   /// 창 안에서 몇 번째로 본 같은 말인가.
@@ -183,12 +221,12 @@ class ChatLogApi {
       if (lines.isEmpty) continue;
       final batch = lines.take(fallbackPostLines).toList();
       lines.removeRange(0, batch.length);
-      final room = relay.roomId(protocol, host, port, entry.key);
+      final room = _room(entry.key);
       try {
         await http
             .post(
               Uri.parse('${relay.logsUrl}/$room'),
-              headers: {'Content-Type': 'application/json'},
+              headers: _headers(),
               body: jsonEncode({'lines': batch}),
             )
             .timeout(_timeout);
@@ -200,7 +238,7 @@ class ChatLogApi {
 
   /// 마지막으로 본 시각 뒤에 오간 이야기를 받아온다.
   Future<List<Map<String, Object?>>> missed(String channel, double since) async {
-    final room = relay.roomId(protocol, host, port, channel);
+    final room = _room(channel);
     try {
       final response = await http
           .get(Uri.parse('${relay.logsUrl}/$room?since=${since.toStringAsFixed(3)}'))

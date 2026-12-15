@@ -38,6 +38,7 @@ from gui import client_badges
 from gui.client_probe import ClientProbeController
 from gui.emoji_backup import EmojiBackup
 from gui.profile_sync import ProfileSync
+from gui.profile_sync import load_tokens as profile_tokens
 from gui.version_prober import VersionProber
 from updater import POST_UPDATE_FLAG
 from gui.helpers import _friendly_connection_error
@@ -249,7 +250,14 @@ class MainWindow(QMainWindow):
 
         protocol = self.session.protocol.name
         host, port = self.session.host, self.session.port
-        self.log_sync = ChatLogSync(protocol, host, port, self)
+        # 이 세션을 붙잡아 둔다 - 옛 log_sync 가 멈추며 밀어내는 줄도 **그때의 열쇠**로 자리를 골라야
+        # 열쇠 채널 대화가 열쇠 없는 자리로 새지 않는다
+        session = self.session
+        self.log_sync = ChatLogSync(
+            protocol, host, port, self,
+            key_for=session.channel_key,
+            token_for=lambda who: profile_tokens().get(who, ""),
+            me=lambda: session.my_id)
         self.log_sync.missed.connect(self._show_missed)
         self.profile_sync = ProfileSync(protocol, host, port, self)
         self.profile_sync.profile_known.connect(self._on_server_profile)
@@ -273,7 +281,8 @@ class MainWindow(QMainWindow):
     def show_room_list(self, rooms):
         self.channel_page.show_rooms(rooms)
 
-    def record_chat_line(self, channel: str, sender: str, text: str, ts: float):
+    def record_chat_line(self, channel: str, sender: str, text: str, ts: float,
+                         mine: bool = False):
         """받아본 줄을 중계 서버에 올릴 목록에 넣는다(놓친 사람이 따라잡을 수 있게).
 
         **서버가 기록을 들고 있는 쪽은 올리지 않는다.** 올리면 다음에 들어갈 때
@@ -281,7 +290,7 @@ class MainWindow(QMainWindow):
         """
         if self._server_keeps_history:
             return
-        self.log_sync.record(channel, sender, text, ts)
+        self.log_sync.record(channel, sender, text, ts, mine=mine)
 
     @property
     def _server_keeps_history(self) -> bool:
@@ -310,8 +319,14 @@ class MainWindow(QMainWindow):
         self.chat_page.append_system(channel, f"── 내가 없는 동안 오간 이야기 {len(lines)}줄 ──")
         for line in lines:
             sender = str(line.get("sender", "?"))
+            text = str(line.get("text", ""))
+            if not self.log_sync.is_vouched(line):
+                # 한 곳에서만 올라왔고 말한 본인이 확인하지도 않은 줄 - 누가 꾸며 넣었을 수
+                # 있으므로 그 사람이 한 말처럼 그리지 않는다(R-02)
+                self.chat_page.append_system(channel, f"(확인 안 됨) {sender}: {text}")
+                continue
             self.chat_page.append_message(
-                channel, sender, str(line.get("text", "")),
+                channel, sender, text,
                 sender == self.my_id, float(line.get("ts", 0)), preview=False)
         self.chat_page.append_system(channel, "── 여기까지 ──")
 
@@ -567,10 +582,17 @@ class MainWindow(QMainWindow):
         프로토콜에 맞는 전송 방식만 꽂아주면 나머지 상태 로직은 전부 코어가 담당한다.
         """
         transport = self.client.send_irc if request.is_irc else self.client.send_cmd
+        old = getattr(self, "session", None)
         self.session = build_session(
             request.protocol, request.host, request.port,
             transport=transport, on_event=self._on_domain_event,
         )
+        # 같은 서버에 다시 붙는 것이면 채널 열쇠를 이어 받는다(메모리에만 있다) - 안 그러면
+        # 재접속 뒤 열쇠 채널만 다시 못 들어가고, 놓친 대화도 열쇠 없는 자리에서 찾는다
+        if (old is not None and getattr(old, "channel_keys", None)
+                and (old.host, old.port) == (self.session.host, self.session.port)
+                and old.protocol.name == self.session.protocol.name):
+            self.session.channel_keys.update(old.channel_keys)
         self._rebuild_relay()
         # '/'만 쳐도 명령 목록이 뜨게 - 지원 명령은 프로토콜마다 다르므로 코어에서 받아옴
         self.chat_page.set_command_specs(self.session.command_specs())

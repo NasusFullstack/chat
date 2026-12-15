@@ -67,6 +67,58 @@ check("무리 id도 24자다(같은 서버를 쓰는 사람들)",
 check("서버가 다르면 이모티콘도 안 섞인다",
       relay.group_id("irc", "a.kr", 6697) != relay.group_id("irc", "b.kr", 6697))
 
+# ---------- 1-1) 열쇠 채널 가리기 · 위조 가려내기 (R-02, 12-15) ----------
+plain_room = relay.room_id("irc", "home.pdlab.kr", 6697, "#비밀방")
+check("열쇠가 없으면 예전과 같은 자리다(옛 앱과 기록이 이어진다)",
+      plain_room == relay.room_id("irc", "home.pdlab.kr", 6697, "#비밀방", ""))
+keyed = relay.room_id("irc", "home.pdlab.kr", 6697, "#비밀방", "열쇠1")
+check("열쇠가 있으면 다른 자리다(이름만 알아서는 기록을 못 받는다)", keyed != plain_room)
+check("열쇠가 다르면 또 다른 자리다",
+      keyed != relay.room_id("irc", "home.pdlab.kr", 6697, "#비밀방", "열쇠2"))
+check("열쇠가 같으면 대소문자 다른 채널 이름도 같은 자리",
+      keyed == relay.room_id("irc", "HOME.pdlab.kr", 6697, "#비밀방".upper(), "열쇠1"))
+check("열쇠는 대소문자를 가린다(IRC 채널 열쇠처럼)",
+      keyed != relay.room_id("irc", "home.pdlab.kr", 6697, "#비밀방", "열쇠1".upper() + "A"))
+
+_vsync = ChatLogSync("irc", "home.pdlab.kr", 6697)
+_who = relay.who_id("irc", "home.pdlab.kr", 6697, "몽키")
+check("옛 서버 줄(seen 칸 없음)은 예전처럼 믿는다",
+      _vsync.is_vouched({"sender": "몽키", "text": "a"}))
+check("두 곳 이상이 올린 줄은 믿는다",
+      _vsync.is_vouched({"sender": "몽키", "text": "a", "seen": 2, "own": False}))
+check("한 곳만 올리고 본인 확인도 없는 줄은 안 믿는다",
+      not _vsync.is_vouched({"sender": "몽키", "text": "a", "seen": 1, "own": False}))
+check("본인이 표로 확인하고 올린 자기 줄은 믿는다",
+      _vsync.is_vouched({"sender": "몽키", "text": "a", "seen": 1, "own": True, "who": _who}))
+check("본인 확인이 있어도 보낸 사람 자리와 다르면 안 믿는다(남의 이름을 빌린 줄)",
+      not _vsync.is_vouched({"sender": "두리", "text": "a", "seen": 1, "own": True, "who": _who}))
+check("seen 이 엉뚱한 값이어도 죽지 않는다",
+      not _vsync.is_vouched({"sender": "몽키", "text": "a", "seen": "x"}))
+
+_ksync = ChatLogSync("irc", "home.pdlab.kr", 6697, key_for=lambda ch: "열쇠1" if ch == "#비밀방" else "")
+check("올리고 받는 자리도 열쇠를 쓴다", _ksync._room("#비밀방") == keyed
+      and _ksync._room("#일반") == relay.room_id("irc", "home.pdlab.kr", 6697, "#일반"))
+_ksync.record("#일반", "몽키", "내 말", mine=True)
+_ksync.record("#일반", "두리", "남의 말")
+_queued = _ksync._queued["#일반"]
+check("내 줄에만 내 자리(who)를 붙인다",
+      _queued[0].get("who") == _who and "who" not in _queued[1], _queued)
+_ksync._timer.stop()
+_ksync._queued.clear()
+
+from chat_core.history_adapter import NullHistoryStore  # noqa: E402
+from chat_core.session import build_session as _build  # noqa: E402
+
+_sent = []
+_sess = _build("irc", "home.pdlab.kr", 6697, transport=_sent.append, on_event=lambda e: None,
+               history_store=NullHistoryStore())
+_sess.join_channel("#비밀방", "열쇠1")
+_sess.join_channel("#비밀방")
+check(f"열쇠 채널에 다시 들어갈 때 넣었던 열쇠를 쓴다({_sent[-1]!r})",
+      _sent[-1].strip().endswith("열쇠1") and _sess.channel_key("#비밀방".upper()) == "열쇠1", _sent)
+check("열쇠는 파일이 아니라 세션 메모리에만 있다", _sess.channel_keys == {"#비밀방": "열쇠1"},
+      _sess.channel_keys)
+
 # ---------- 1-2) 다 같이 쓰는 이모티콘 ----------
 check(f"이름에서 확장자를 뗀다({_short('웃음.png')})", _short("웃음.png") == "웃음")
 check("확장자가 없으면 그대로 둔다", _short("웃음") == "웃음")

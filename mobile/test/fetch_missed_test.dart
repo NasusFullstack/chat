@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chupchat/app_state.dart';
 import 'package:chupchat/core/events.dart';
+import 'package:chupchat/core/relay.dart' as relay;
 import 'package:chupchat/net/relay_api.dart';
 
 /// 가짜 기록 창구 - **무엇을 물었는지** 적어둔다.
@@ -105,6 +106,43 @@ void main() {
     expect(texts.contains('내가 한 말'), isTrue);
     final mine = state.lines['#pdlab']!.firstWhere((l) => l.text == '내가 한 말');
     expect(mine.mine, isTrue, reason: '내가 한 말은 내 것으로 보여야 한다');
+  });
+
+  // R-02(12-15): 새 서버는 seen·own 을 준다. 한 곳만 올리고 본인 확인도 없는 줄은
+  // 그 사람이 한 말처럼 그리지 않는다
+  test('확인 안 된 밀린 줄은 남의 말처럼 안 그린다', () async {
+    final state = joined('#pdlab');
+    final who = relay.whoId('irc', 'home.pdlab.kr', 6697, '두리');
+    final logs = FakeLogs()
+      ..answer = [
+        {'ts': 1.0, 'sender': '두리', 'text': '꾸민 말', 'seen': 1, 'own': false},
+        {'ts': 2.0, 'sender': '두리', 'text': '여럿이 본 말', 'seen': 2, 'own': false},
+        {'ts': 3.0, 'sender': '두리', 'text': '본인이 올린 말', 'seen': 1, 'own': true, 'who': who},
+        {'ts': 4.0, 'sender': '몽키', 'text': '남의 자리 빌린 말', 'seen': 1, 'own': true, 'who': who},
+      ];
+    state.logsForTest = logs;
+    await state.fetchMissed('#pdlab');
+
+    final got = state.lines['#pdlab']!;
+    ChatLine find(String part) => got.firstWhere((l) => l.text.contains(part));
+    expect(find('꾸민 말').isSystem, isTrue);
+    expect(find('꾸민 말').text, contains('확인 안 됨'));
+    expect(find('여럿이 본 말').isSystem, isFalse);
+    expect(find('본인이 올린 말').isSystem, isFalse);
+    expect(find('남의 자리 빌린 말').isSystem, isTrue);
+  });
+
+  test('옛 서버 줄(seen 칸 없음)은 예전처럼 그린다', () {
+    final logs = FakeLogs();
+    expect(logs.isVouched({'sender': '두리', 'text': 'a'}), isTrue);
+  });
+
+  test('열쇠 채널은 다른 자리에서 받는다', () {
+    final keyed = ChatLogApi('irc', 'home.pdlab.kr', 6697,
+        keyFor: (c) => c == '#비밀방' ? '열쇠1' : '');
+    expect(relay.roomId('irc', 'home.pdlab.kr', 6697, '#비밀방', '열쇠1'),
+        isNot(relay.roomId('irc', 'home.pdlab.kr', 6697, '#비밀방')));
+    keyed.record('#일반', '몽키', '내 말', 1, mine: true);
   });
 
   test('받아온 것이 없으면 화면을 건드리지 않는다', () async {

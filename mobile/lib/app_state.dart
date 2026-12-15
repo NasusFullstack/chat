@@ -15,6 +15,7 @@ import 'core/availability.dart' as availability;
 import 'core/chat_port.dart';
 import 'core/client_badge.dart';
 import 'core/events.dart';
+import 'core/irc_protocol.dart' show normalizeChannel;
 import 'core/relay.dart' as relay;
 import 'core/server_session.dart';
 import 'core/session.dart';
@@ -192,6 +193,17 @@ class AppState extends ChangeNotifier {
   /// 내 프로필을 고칠 수 있는 표. 없으면 서버가 안 고쳐준다
   String _profileToken = '';
 
+  /// 들어갈 때 넣은 채널 열쇠(메모리에만). 다시 붙을 때 열쇠 채널에 다시 들어가고,
+  /// 놓친 대화 자리(relay.roomId)를 고르는 데 쓴다(R-02, 12-15)
+  final Map<String, String> _channelKeys = {};
+
+  String _keyName(String channel) => (chatKind == ChatKind.irc
+          ? normalizeChannel(channel)
+          : channel.trim())
+      .toLowerCase();
+
+  String _keyFor(String channel) => _channelKeys[_keyName(channel)] ?? '';
+
   /// 올린 파일의 표 - 이게 있으면 내가 올린 것이고, 도로 내릴 수 있다
   final Map<String, String> fileTokens = {};
 
@@ -313,7 +325,8 @@ class AppState extends ChangeNotifier {
       // 없다 - 들어가면 응답에 하루치가 실려 오고, 그래서 올리는 요청도 0건이다
       _logs = null;
     } else {
-      _logs = ChatLogApi(where, host, port);
+      _logs = ChatLogApi(where, host, port,
+          keyFor: _keyFor, identity: () => (myId, _profileToken));
       // 모아서 보낸다. 말 한마디마다 보내면 수다 떠는 속도가 곧 요청 속도가 된다
       _flushTimer = Timer.periodic(const Duration(seconds: 8), (_) => _logs?.flush());
     }
@@ -411,7 +424,7 @@ class AppState extends ChangeNotifier {
     // **채널 목록에 있어도 다시 보낸다.** 서버는 우리가 그 방에 있었다는 걸 잊었다 -
     // 우리 화면에만 남아 있으면 말을 해도 아무에게도 안 간다
     for (final room in rooms) {
-      _session?.joinChannel(room);
+      _session?.joinChannel(room, key: _keyFor(room));
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
     // 들어간 뒤에 보낸다 - 들어가기 전에 보내면 서버가 조용히 무시한다
@@ -496,7 +509,8 @@ class AppState extends ChangeNotifier {
 
   void joinChannel(String name, {String key = ''}) {
     onJoinForTest?.call(name);
-    _session?.joinChannel(name, key: key);
+    if (key.isNotEmpty) _channelKeys[_keyName(name)] = key;
+    _session?.joinChannel(name, key: key.isNotEmpty ? key : _keyFor(name));
   }
 
   // ------------------------------------------------------------ 올리기
@@ -610,6 +624,7 @@ class AppState extends ChangeNotifier {
     await _client.close();
     _session = null;
     myId = '';
+    _channelKeys.clear();
     channels.clear();
     lines.clear();
     members.clear();
@@ -696,6 +711,14 @@ class AppState extends ChangeNotifier {
         text: '── 내가 없는 동안 오간 이야기 ${missed.length}줄 ──', at: DateTime.now()));
     for (final line in missed) {
       final ts = ((line['ts'] as num?) ?? 0).toDouble();
+      if (!(_logs?.isVouched(line) ?? true)) {
+        // 한 곳에서만 올라왔고 말한 본인이 확인하지도 않은 줄 - 누가 꾸며 넣었을 수
+        // 있으므로 그 사람이 한 말처럼 그리지 않는다(R-02)
+        _add(channel, ChatLine.system(
+            text: '(확인 안 됨) ${line['sender']}: ${line['text']}',
+            at: DateTime.fromMillisecondsSinceEpoch((ts * 1000).round())));
+        continue;
+      }
       _add(channel, ChatLine.message(
         sender: '${line['sender']}',
         text: '${line['text']}',
@@ -779,7 +802,7 @@ class AppState extends ChangeNotifier {
         // 받아본 줄을 중계 서버에 올린다 - 앱을 꺼둔 사람이 나중에 따라잡을 수 있게.
         // 내가 보낸 것도 올린다(빠지면 남이 받아갈 기록에 구멍이 생긴다)
         _logs?.record(channel, sender, text,
-            DateTime.now().millisecondsSinceEpoch / 1000);
+            DateTime.now().millisecondsSinceEpoch / 1000, mine: mine);
       case SystemNotice(:final channel, :final text):
         final where = channel.isEmpty ? current : channel;
         if (where.isEmpty) {

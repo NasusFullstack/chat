@@ -33,6 +33,7 @@ PLACES = [
 
 CHANNELS = ["#일반", "#General", "#general", "#개발", "#잡담", "일반", ""]
 NICKS = ["몽키", "MongKey", "mongkey", "두리", "Ångström", ""]
+KEYS = ["열쇠1", "Secret", "secret", "p@ss word"]
 
 FILE_URLS = [
     f"{relay.SERVER}/files/aabbccddeeff00112233445c/문서.pdf",
@@ -73,6 +74,14 @@ def main() -> int:
                 "channel": channel,
                 "id": relay.room_id(protocol, host, port, channel),
             })
+        # 열쇠 채널(R-02, 12-15) - 열쇠 요약을 섞는 방식이 두 쪽에서 같아야 한다
+        for channel in CHANNELS[:3]:
+            for key in KEYS:
+                cases["room"].append({
+                    "protocol": protocol, "host": host, "port": port,
+                    "channel": channel, "key": key,
+                    "id": relay.room_id(protocol, host, port, channel, key),
+                })
         for nick in NICKS:
             cases["who"].append({
                 "protocol": protocol, "host": host, "port": port, "nick": nick,

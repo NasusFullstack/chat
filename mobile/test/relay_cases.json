@@ -59,6 +59,102 @@
   },
   {
    "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "열쇠1",
+   "id": "76cf85e0fa7773dc35bbf5b4"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "Secret",
+   "id": "7222a2767e38f2f63d17aa8c"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "secret",
+   "id": "a216832d9a48a9e62044862e"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "p@ss word",
+   "id": "fdf756b22270d18dc61144e5"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "열쇠1",
+   "id": "238c04d014801d196e108917"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "Secret",
+   "id": "5c3cab8f7ef55a784cb77b23"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "secret",
+   "id": "5fb85c6067d9be56cbe792ec"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "p@ss word",
+   "id": "bd561f5ee20247a3b5843fa2"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "열쇠1",
+   "id": "238c04d014801d196e108917"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "Secret",
+   "id": "5c3cab8f7ef55a784cb77b23"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "secret",
+   "id": "5fb85c6067d9be56cbe792ec"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "p@ss word",
+   "id": "bd561f5ee20247a3b5843fa2"
+  },
+  {
+   "protocol": "irc",
    "host": "HOME.PDLAB.KR",
    "port": 6697,
    "channel": "#일반",
@@ -105,6 +201,102 @@
    "port": 6697,
    "channel": "",
    "id": "924e6a7e5e8558ca1ec15227"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "열쇠1",
+   "id": "76cf85e0fa7773dc35bbf5b4"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "Secret",
+   "id": "7222a2767e38f2f63d17aa8c"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "secret",
+   "id": "a216832d9a48a9e62044862e"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "p@ss word",
+   "id": "fdf756b22270d18dc61144e5"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#General",
+   "key": "열쇠1",
+   "id": "238c04d014801d196e108917"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#General",
+   "key": "Secret",
+   "id": "5c3cab8f7ef55a784cb77b23"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#General",
+   "key": "secret",
+   "id": "5fb85c6067d9be56cbe792ec"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#General",
+   "key": "p@ss word",
+   "id": "bd561f5ee20247a3b5843fa2"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#general",
+   "key": "열쇠1",
+   "id": "238c04d014801d196e108917"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#general",
+   "key": "Secret",
+   "id": "5c3cab8f7ef55a784cb77b23"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#general",
+   "key": "secret",
+   "id": "5fb85c6067d9be56cbe792ec"
+  },
+  {
+   "protocol": "irc",
+   "host": "HOME.PDLAB.KR",
+   "port": 6697,
+   "channel": "#general",
+   "key": "p@ss word",
+   "id": "bd561f5ee20247a3b5843fa2"
   },
   {
    "protocol": "irc",
@@ -157,6 +349,102 @@
   },
   {
    "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#일반",
+   "key": "열쇠1",
+   "id": "3e2de00060c47650e393472e"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#일반",
+   "key": "Secret",
+   "id": "d904bfa4dea6d929468cd70e"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#일반",
+   "key": "secret",
+   "id": "07e95e1c5f686d9b803c1177"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#일반",
+   "key": "p@ss word",
+   "id": "fe75276af09565cef8fd47a0"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#General",
+   "key": "열쇠1",
+   "id": "cb1614db180984cbd47f49c6"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#General",
+   "key": "Secret",
+   "id": "f97d37c5f7dd293bf8b4502a"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#General",
+   "key": "secret",
+   "id": "79a245b36e6e9ba2a52ff76b"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#General",
+   "key": "p@ss word",
+   "id": "da95eb855eeebee12210936c"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#general",
+   "key": "열쇠1",
+   "id": "cb1614db180984cbd47f49c6"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#general",
+   "key": "Secret",
+   "id": "f97d37c5f7dd293bf8b4502a"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#general",
+   "key": "secret",
+   "id": "79a245b36e6e9ba2a52ff76b"
+  },
+  {
+   "protocol": "irc",
+   "host": "home.pdlab.kr",
+   "port": 6667,
+   "channel": "#general",
+   "key": "p@ss word",
+   "id": "da95eb855eeebee12210936c"
+  },
+  {
+   "protocol": "irc",
    "host": "other.example.com",
    "port": 6697,
    "channel": "#일반",
@@ -203,6 +491,102 @@
    "port": 6697,
    "channel": "",
    "id": "eb63e47161495b666b8a463c"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "열쇠1",
+   "id": "4c728c7084542e50dc278a67"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "Secret",
+   "id": "6fec7215ab45b2f46df09486"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "secret",
+   "id": "54fa50d3bcbf9b0de31e67ff"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "p@ss word",
+   "id": "b08108c922b721cf28548ba5"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#General",
+   "key": "열쇠1",
+   "id": "e72c0d4ac4bddea95eb5097c"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#General",
+   "key": "Secret",
+   "id": "efb62a7e45865b2269f610a8"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#General",
+   "key": "secret",
+   "id": "d76410f740ae4908fcebd436"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#General",
+   "key": "p@ss word",
+   "id": "35511604466109d0d861c6c7"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#general",
+   "key": "열쇠1",
+   "id": "e72c0d4ac4bddea95eb5097c"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#general",
+   "key": "Secret",
+   "id": "efb62a7e45865b2269f610a8"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#general",
+   "key": "secret",
+   "id": "d76410f740ae4908fcebd436"
+  },
+  {
+   "protocol": "irc",
+   "host": "other.example.com",
+   "port": 6697,
+   "channel": "#general",
+   "key": "p@ss word",
+   "id": "35511604466109d0d861c6c7"
   },
   {
    "protocol": "custom",
@@ -252,6 +636,102 @@
    "port": 6697,
    "channel": "",
    "id": "e014b859534b114d9b7193fb"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "열쇠1",
+   "id": "672a52918982868682df6f4d"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "Secret",
+   "id": "3e61f945ae329df7e862d842"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "secret",
+   "id": "be5fdc18be4a14971ebfa557"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#일반",
+   "key": "p@ss word",
+   "id": "22637fe0ed3302ef7156cfd2"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "열쇠1",
+   "id": "0309b2676f3d6c4f301bba18"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "Secret",
+   "id": "4f5d4655cb4aba527ee54e3b"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "secret",
+   "id": "62b59a2ef832ba39e1b29ee4"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#General",
+   "key": "p@ss word",
+   "id": "b684ba96ecaa1813adb194af"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "열쇠1",
+   "id": "0309b2676f3d6c4f301bba18"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "Secret",
+   "id": "4f5d4655cb4aba527ee54e3b"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "secret",
+   "id": "62b59a2ef832ba39e1b29ee4"
+  },
+  {
+   "protocol": "custom",
+   "host": "home.pdlab.kr",
+   "port": 6697,
+   "channel": "#general",
+   "key": "p@ss word",
+   "id": "b684ba96ecaa1813adb194af"
   }
  ],
  "who": [

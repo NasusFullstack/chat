@@ -42,9 +42,9 @@ void main() {
       final c = raw as Map<String, dynamic>;
       expect(
         relay.roomId(c['protocol'] as String, c['host'] as String,
-            c['port'] as int, c['channel'] as String),
+            c['port'] as int, c['channel'] as String, (c['key'] as String?) ?? ''),
         c['id'],
-        reason: '${c['host']}:${c['port']} ${c['channel']}',
+        reason: '${c['host']}:${c['port']} ${c['channel']} ${c['key'] ?? ''}',
       );
     }
   });
