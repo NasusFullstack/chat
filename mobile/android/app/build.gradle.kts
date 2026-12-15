@@ -65,9 +65,11 @@ android {
             // "SigningConfig release is missing storeFile" 로 멈춘다.
             // 키 없이 release 를 돌려 보고 싶으면 일부러 켠다(배포 금지):
             //   flutter build apk --release -P chupchatDebugSign=true
+            // 값이 정확히 true 일 때만이다 - 예전엔 속성이 있기만 하면(false 여도) 디버그 키로
+            // 서명했다(H-A08, 12-16)
             signingConfig = when {
                 keyPropsFile.exists() -> signingConfigs.getByName("release")
-                project.hasProperty("chupchatDebugSign") -> signingConfigs.getByName("debug")
+                project.findProperty("chupchatDebugSign") == "true" -> signingConfigs.getByName("debug")
                 else -> signingConfigs.getByName("release")
             }
         }
