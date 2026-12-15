@@ -128,6 +128,7 @@ class ChatPage(QWidget):
         # 참여자 카드의 위쪽 선이 같은 높이에서 시작함(채널 목록이 왼쪽으로 옮겨가면서
         # 채팅창 위가 비어 카드 상단이 어긋났었음)
         self.channel_header = QLabel("")
+        self.channel_header.setTextFormat(Qt.TextFormat.PlainText)
         self.channel_header.setObjectName("channelHeader")
         self.channel_header.setFixedHeight(MEMBER_HEADER_HEIGHT)
         self.channel_header.setAlignment(
@@ -153,6 +154,7 @@ class ChatPage(QWidget):
 
         # @호출이 쿨타임 중일 때만 나(보낸 사람)한테만 잠깐 보이는 안내문 - 채팅창에는 안 남음
         self._mention_notice = QLabel("")
+        self._mention_notice.setTextFormat(Qt.TextFormat.PlainText)
         self._mention_notice.setObjectName("status_err")
         self._mention_notice.setVisible(False)
         center.addWidget(self._mention_notice)

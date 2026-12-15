@@ -93,6 +93,7 @@ class FileCard(QWidget):
         column.setSpacing(1)
 
         self.name_label = QLabel(self._name)
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.name_label.setObjectName("fileCardName")
         self.name_label.setWordWrap(True)
         column.addWidget(self.name_label)

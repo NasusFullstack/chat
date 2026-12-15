@@ -28,6 +28,8 @@ def _message_html(sender: str, safe_text: str, mine: bool, kind: str) -> str:
 
     /me(행동)는 "* 닉 행동", /notice(공지)는 "-닉- 내용"으로 보통 채팅과 눈에 띄게 구분한다.
     """
+    from html import escape
+    sender = escape(sender)
     if kind == KIND_ACTION:
         return f'<span style="color:#b39ddb"><i>* <b>{sender}</b> {safe_text}</i></span>'
     if kind == KIND_NOTICE:

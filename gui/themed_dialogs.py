@@ -72,6 +72,7 @@ class ThemedDialog(QDialog):
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(16, 14, 16, 14)
         text_label = QLabel(text)
+        text_label.setTextFormat(Qt.TextFormat.PlainText)
         text_label.setWordWrap(True)
         body_layout.addWidget(text_label)
 
@@ -123,6 +124,7 @@ class ThemedInputDialog(QDialog):
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(16, 14, 16, 14)
         label_widget = QLabel(label)
+        label_widget.setTextFormat(Qt.TextFormat.PlainText)
         label_widget.setWordWrap(True)
         body_layout.addWidget(label_widget)
 

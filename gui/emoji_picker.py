@@ -358,6 +358,7 @@ class _EmojiCell(QWidget):
         column.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
 
         label = QLabel()
+        label.setTextFormat(Qt.TextFormat.PlainText)
         label.setObjectName("emojiName")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label.setFixedWidth(THUMB_PX)

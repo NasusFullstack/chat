@@ -81,6 +81,13 @@ check("빈 값도 안전하다", irc_format.to_html("") == "" and irc_format.str
 odd = irc_format.to_html("\x0399이상한 색\x0f")
 check("이상한 색 번호가 와도 죽지 않는다", "이상한 색" in odd, odd)
 
+# 보낸 사람 이름은 HTML 로 해석되지 않는다(F09 - 서버 채팅 표시 이름 등은 남이 정한 글자다)
+from gui.components.message_item import _message_html  # noqa: E402
+
+_html = _message_html('<a href="x">관리자</a>&', "본문", False, "chat")
+check("이름의 꺾쇠·앰퍼샌드는 글자로 보인다",
+      "&lt;a href=" in _html and "<a href" not in _html and "&amp;" in _html, _html)
+
 print("=== 검증 결과 (IRC 색/굵게 표시) ===")
 all_ok = True
 for name, ok, *detail in checks:

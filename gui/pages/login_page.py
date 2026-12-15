@@ -137,6 +137,7 @@ class LoginPage(QWidget):
         box.addLayout(btn_row)
 
         self.status_label = QLabel("")
+        self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.status_label.setObjectName("status_err")
         self.status_label.setWordWrap(True)
         box.addWidget(self.status_label)
