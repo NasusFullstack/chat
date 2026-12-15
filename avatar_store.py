@@ -8,7 +8,6 @@
 """
 import json
 import os
-import sys
 
 import app_paths
 

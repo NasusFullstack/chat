@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
 import link_meta
 from gui.components import relayout
-from gui.preview.fetcher import HTML_LIMIT_BYTES, UNKNOWN_LIMIT_BYTES
+from gui.preview.fetcher import UNKNOWN_LIMIT_BYTES
 from gui.preview import youtube
 import relay
 from gui.preview import file_card

@@ -13,7 +13,6 @@
 - 소환 해제하면 순간 가속해서 0.5초 안에 화면 밖으로 빠져나가며 사라짐
 """
 import math
-import os
 
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QPainter, QPixmap

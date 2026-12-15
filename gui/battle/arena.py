@@ -17,7 +17,6 @@
 다른데 그 동안 배가 남아 있으면 누구 화면에선 맞고 누구 화면에선 안 맞는다.
 떨어지며 터지는 연출은 계산과 무관하게 여기서만 그린다.
 """
-import math
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QRadialGradient

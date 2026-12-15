@@ -6,7 +6,6 @@
 직접 그리면 어느 PC에서든 항상 똑같은 픽셀 모양이 나옴(느낌도 원본에 가장 가까움).
 아이콘도 같은 이유로 이미지 파일이 아니라 QPainter로 직접 그림.
 """
-import os
 
 from PySide6.QtCore import Qt, QTimer, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF, QBrush, QLinearGradient

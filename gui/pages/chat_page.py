@@ -14,7 +14,6 @@ _shake_window를 호출하는데, 이 5개는 테스트가 gui_client 모듈에 
 `gui_client.xxx(...)`로 조회한다. 맨 위에 두면 PyInstaller 빌드에서 순환참조로 크래시가 난다
 (자세한 이유는 gui_client.py 상단 주석 참고).
 """
-import time
 
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QStackedWidget,

@@ -11,7 +11,7 @@
 이 파일은 판단만 하고 화면은 모른다. 무엇을 보여줄지는 부르는 쪽이 정한다.
 """
 from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtNetwork import QAbstractSocket, QTcpSocket
+from PySide6.QtNetwork import QTcpSocket
 
 # 웹이 열려 있는지 볼 때 쓰는 포트. 443 하나만 본다 - 막는 네트워크도 이건 거의 항상
 # 열어두고, 여러 포트를 차례로 두드리면 그만큼 기다리는 시간만 길어진다
