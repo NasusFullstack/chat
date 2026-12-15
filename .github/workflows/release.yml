@@ -21,7 +21,7 @@ jobs:
   # 리눅스에서 만든다 - 윈도우 러너보다 빠르고, APK는 어디서 만들든 같다
   android:
     runs-on: ubuntu-latest
-    # 서명 키를 다루는 작업이라 토큰은 읽기만(A28). 릴리스 게시는 아래 release 작업이 한다
+    # 서명 키를 다루는 작업이라 토큰은 읽기만(A28). 릴리스 게시는 맨 끝 publish 작업이 한다
     permissions:
       contents: read
     steps:
