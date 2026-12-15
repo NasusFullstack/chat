@@ -41,6 +41,10 @@ DARK = {
     "ACCENT_DEEP": "#5b52d9",     # 선택된 채널 면색
     "ACCENT_MUTED": "#3a3560",    # 선택된 탭 면색
     "ACCENT_SOFT": "#6c5ce7",     # 보관함 칸 hover 테두리
+    # 주 버튼(로그인·보내기) - 흰 글자 대비 6.26:1(WCAG AA 4.5 넘음, 사용자 12-16 시안 안2)
+    "PRIMARY": "#5a4bd0",
+    "PRIMARY_HOVER": "#4c3fc0",
+    "PRIMARY_PRESSED": "#4034a8",
 
     # --- 글자 ---
     "TEXT": "#e6e6e6",            # 본문

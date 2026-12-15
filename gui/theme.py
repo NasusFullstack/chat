@@ -31,10 +31,10 @@ RECONNECT_MAX_ATTEMPTS = 10
 DEFAULT_SSL_PORT = "6697"
 DEFAULT_PLAIN_PORT = "6667"
 
-# 말풍선 시간 배지: 지금 기준 폰트(STYLE_SHEET의 14px)의 절반을 고정값으로 씀 -
-# 나중에 앱 기본 폰트 크기가 바뀌어도 이 값 자체는 따라 커지지 않음
-TIMESTAMP_BADGE_FONT_PX = 7
-TIMESTAMP_BADGE_HEIGHT_PX = 14
+# 말풍선 시간 배지 - 7px 는 작은 화면·낮은 배율에서 읽기 어려워 11px 로(사용자 12-16 시안 안2)
+# 앱 기본 폰트 크기가 바뀌어도 이 값 자체는 따라 커지지 않음
+TIMESTAMP_BADGE_FONT_PX = 11
+TIMESTAMP_BADGE_HEIGHT_PX = 18
 
 UNREAD_BLINK_COLOR = "#ffcc4d"
 # 안읽음은 채널 항목 전체를 옅은 노랑으로 물들여 알린다(예전엔 작은 점 아이콘이었는데

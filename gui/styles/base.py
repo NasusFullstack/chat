@@ -18,7 +18,7 @@ QLineEdit:focus {
     border: 1px solid __ACCENT__;
 }
 QPushButton {
-    background-color: __ACCENT__;
+    background-color: __PRIMARY__;
     border: none;
     border-radius: 8px;
     padding: 10px 16px;
@@ -26,10 +26,10 @@ QPushButton {
     font-weight: bold;
 }
 QPushButton:hover {
-    background-color: __ACCENT_HOVER__;
+    background-color: __PRIMARY_HOVER__;
 }
 QPushButton:pressed {
-    background-color: __ACCENT_PRESSED__;
+    background-color: __PRIMARY_PRESSED__;
 }
 QPushButton#secondary {
     background-color: __LINE__;
