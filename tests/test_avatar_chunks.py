@@ -183,6 +183,34 @@ check(f"긴 /me 는 {len(frames)}조각 모두 \\x01ACTION …\\x01",
       and all(len(irc_protocol.encode_line(irc_protocol.format_privmsg("#chan", f))) <= 512
               for f in frames), [f[:12] + "…" + f[-3:] for f in frames])
 
+print("\n[8-6] 이름 목록을 모으는 사이(353~366) 들고 나간 사람이 맞게 남는가(C-C17·C-C27)")
+s, sent, evs = new_session()
+for line in (":irc.example 353 me = #chan :me 두리 세리",
+             ":새사람!u@h JOIN #chan",
+             ":두리!u@h PART #chan",
+             ":세리!u@h NICK 세리2",
+             ":irc.example 366 me #chan :End of /NAMES list."):
+    s.handle_incoming(irc_protocol.parse_line(line))
+check("들어온 사람·나간 사람·바뀐 이름이 반영됨",
+      s.members.get("#chan") == {"me", "새사람", "세리2"}, s.members.get("#chan"))
+s.handle_incoming(irc_protocol.parse_line(":irc.example 353 me = #chan :me 옛사람"))
+s.handle_incoming(irc_protocol.parse_line(":me!u@h PART #chan"))
+s.handle_incoming(irc_protocol.parse_line(":irc.example 366 me #chan :End of /NAMES list."))
+check("나간 뒤 늦게 온 목록이 방을 되살리지 않음", "#chan" not in s.members, s.members.get("#chan"))
+s.handle_incoming(irc_protocol.parse_line(":irc.example 353 me = #남의방 :a b"))
+s.handle_incoming(irc_protocol.parse_line(":irc.example 366 me #남의방 :End of /NAMES list."))
+check("안 들어간 방을 /names 로 봐도 내 방 목록에 안 생김", "#남의방" not in s.members, list(s.members))
+
+
+class _Falsy(NullHistoryStore):
+    def __len__(self):
+        return 0
+
+
+_fs = _Falsy()
+check("비어 보이는 저장소를 넘겨도 그대로 쓴다(C-C28)",
+      build_session("irc", "h", 1, lambda p: None, lambda e: None, history_store=_fs)._history is _fs)
+
 print("\n[8-5] 숫자 응답은 세 자리만, 긴 공지·귓속말은 보내지 않고 알림(C-C29·C-C23)")
 s, sent, evs = new_session()
 try:

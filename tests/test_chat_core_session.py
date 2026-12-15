@@ -134,8 +134,10 @@ si.handle_incoming(irc_protocol.parse_line("PING :xyz"))
 checks.append(("PING에 PONG 자동 응답", any("PONG" in str(p) for p in senti[n_before:])))
 
 # ===== IRC: ENDOFNAMES 버퍼링 (예전 CLI 버그) =====
+# 이름 목록은 들어간 방 것만 반영한다(C-C27, 12-16) - 실제처럼 JOIN 뒤에 353/366 이 온다
+si.handle_incoming(irc_protocol.parse_line(":dave_!u@h JOIN #c"))
 si.handle_incoming(irc_protocol.parse_line(":srv 353 dave_ = #c :dave_ eve"))
-checks.append(("ENDOFNAMES 전엔 멤버 미확정", "#c" not in si.members))
+checks.append(("ENDOFNAMES 전엔 멤버 미확정", "eve" not in si.members.get("#c", set())))
 si.handle_incoming(irc_protocol.parse_line(":srv 366 dave_ #c :End"))
 checks.append(("ENDOFNAMES에서 멤버 확정", si.members.get("#c") == {"dave_", "eve"}))
 si.handle_incoming(irc_protocol.parse_line(":eve!u@h PART #c"))

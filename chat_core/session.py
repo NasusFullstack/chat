@@ -47,7 +47,9 @@ def build_session(protocol_mode: str, host: str, port: int, transport, on_event,
         port=port,
         transport=transport,
         on_event=on_event,
-        history_store=history_store or JsonFileHistoryStore(),
+        # None 일 때만 기본 파일 저장소(C-C28) - 비어 있어 거짓으로 보이는 가짜 저장소를
+        # 넘겨도 진짜 기록 파일로 바꿔치기하지 않게
+        history_store=history_store if history_store is not None else JsonFileHistoryStore(),
     )
 
 
@@ -159,6 +161,8 @@ class ChatSession:
     def forget_channel(self, channel: str):
         self.joined_channels.discard(channel)
         self.members.pop(channel, None)
+        # 모으던 이름 목록도 버린다 - 늦게 온 366 이 나간 방 목록을 되살리지 않게(C-C17·27)
+        self.irc_names_buffer.pop(channel, None)
         if self.active_channel == channel:
             self.active_channel = next(iter(self.joined_channels), "")
 

@@ -276,6 +276,7 @@ class IrcProtocol(CommonCommands):
         channel = msg.params[0] if msg.params else ""
         target = msg.params[1] if len(msg.params) > 1 else ""
         reason = msg.trailing if len(msg.params) > 2 else ""
+        self._names_drop(session, channel, target)
         session.remove_member(channel, target)
         suffix = f" ({reason})" if reason else ""
         session.emit(events.SystemNotice(
@@ -354,6 +355,12 @@ class IrcProtocol(CommonCommands):
                 return joined
         return channel
 
+    def _names_drop(self, session, channel: str, nick: str):
+        """모으던 이름 목록에서 그 사람을 뺀다(353~366 사이에 나간 사람, C-C17)."""
+        key = self._names_key(session, channel)
+        if key in session.irc_names_buffer:
+            session.irc_names_buffer[key] = [u for u in session.irc_names_buffer[key] if u != nick]
+
     def _on_namreply(self, session, msg):
         channel = msg.params[2] if len(msg.params) > 2 else ""
         key = self._names_key(session, channel)
@@ -366,6 +373,10 @@ class IrcProtocol(CommonCommands):
         channel = msg.params[1] if len(msg.params) > 1 else ""
         key = self._names_key(session, channel)
         members = session.irc_names_buffer.pop(key, [])
+        if key not in session.joined_channels:
+            # 나간 뒤에 늦게 온 목록이거나 안 들어간 방을 /names 로 본 것 - 그 방 참여자 목록을
+            # 되살리지 않는다(C-C27)
+            return
         if not members:
             # 353 없이 366만 날아오는 경우가 있다(다른 데서 NAMES를 부르거나, 요청이
             # 겹쳐서 두 번째 366이 빈 버퍼를 만나거나). 그걸 그대로 반영하면 **참여자
@@ -387,6 +398,11 @@ class IrcProtocol(CommonCommands):
                 # 방금 입장한 채널의 기존 멤버들에게 내 아이콘을 알려줌
                 self._send_avatar(session, channel, my_avatar)
         else:
+            # 이름 목록을 모으는 중이면(353~366 사이) 거기에도 넣는다 - 안 그러면 366 이
+            # 모아 둔 옛 목록으로 덮어 방금 들어온 사람이 빠진다(C-C17)
+            key = self._names_key(session, channel)
+            if key in session.irc_names_buffer:
+                session.irc_names_buffer[key].append(nick)
             session.add_member(channel, nick)
             session.emit(events.SystemNotice(
                 channel, f"{nick}님이 입장했습니다.", ts=time.time()))
@@ -398,6 +414,7 @@ class IrcProtocol(CommonCommands):
     def _on_part(self, session, msg):
         nick = msg.source_nick
         channel = msg.params[0] if msg.params else ""
+        self._names_drop(session, channel, nick)
         session.remove_member(channel, nick)
         session.emit(events.SystemNotice(channel, f"{nick}님이 나갔습니다.", ts=time.time()))
         if nick == session.my_id:
@@ -407,6 +424,8 @@ class IrcProtocol(CommonCommands):
     def _on_quit(self, session, msg):
         # QUIT은 채널 정보가 없으므로 그 닉네임이 있던 모든 채널에 반영
         nick = msg.source_nick
+        for key in list(session.irc_names_buffer):
+            session.irc_names_buffer[key] = [u for u in session.irc_names_buffer[key] if u != nick]
         for channel in list(session.members.keys()):
             if nick in session.members.get(channel, set()):
                 session.remove_member(channel, nick)
@@ -416,6 +435,9 @@ class IrcProtocol(CommonCommands):
     def _on_nick(self, session, msg):
         old_nick = msg.source_nick
         new_nick = msg.trailing or (msg.params[0] if msg.params else "")
+        for key in list(session.irc_names_buffer):
+            session.irc_names_buffer[key] = [new_nick if u == old_nick else u
+                                             for u in session.irc_names_buffer[key]]
         if old_nick == session.my_id:
             session.nick_change_pending = False
             # 되찾기가 성공한 것이면 여기서 정리된다(원하는 이름이 되었으므로)
