@@ -207,7 +207,7 @@ class ChatPage(QWidget):
         # 파일 올리기 담당(처음 누를 때 만든다 - 안 쓰면 아무것도 안 만들어진다)
         self._uploader = None
         self._uploading_channel = ""
-        self._upload_queue: list[str] = []
+        self._upload_queue: list[tuple[str, str]] = []   # (고른 방, 파일 경로)
         # 이 방에서 올려도 되나 - **창이 알려준다**(set_upload_check). 화면은 지금 무슨
         # 서버·프로토콜인지 모르고, 몰라야 한다. 알려주기 전에는 막지 않는다
         self._upload_check = lambda channel: True
@@ -287,13 +287,19 @@ class ChatPage(QWidget):
         channel = self.active_channel()
         if skipped and channel:
             self.append_system(channel, f"폴더 {skipped}개는 건너뛰었습니다(파일만 올릴 수 있습니다).")
-        self._upload_queue.extend(files)
+        self._upload_queue.extend((channel, path) for path in files)
         self._start_next_upload()
 
     def _start_next_upload(self):
-        if self._uploading_channel or not self._upload_queue:
+        """줄 선 것을 하나 올린다. **고른 방에 묶어 둔다**(F03·B21) - 그 사이 방에서
+        나왔으면 그 방 것은 버린다."""
+        if self._uploading_channel:
             return
-        self._begin_upload(self._upload_queue.pop(0))
+        while self._upload_queue:
+            channel, path = self._upload_queue.pop(0)
+            if channel in self._log_views:
+                self._begin_upload(path, channel)
+                return
 
     def _cancel_upload(self):
         """올리는 줄의 '취소' - 지금 것만 멈추고 줄 선 것도 비운다."""
@@ -316,11 +322,11 @@ class ChatPage(QWidget):
             self._uploader.finished.connect(self._on_upload_done)
             self._uploader.progress.connect(self._on_upload_progress)
 
-    def _begin_upload(self, path: str):
+    def _begin_upload(self, path: str, channel: str):
         import os
 
         self._ensure_uploader()
-        self._uploading_channel = self.active_channel()
+        self._uploading_channel = channel
         self.upload_bar.start(os.path.basename(path))
         self._uploader.upload(path)
 
@@ -340,10 +346,11 @@ class ChatPage(QWidget):
         else:
             title, filters = "파일 고르기", "모든 파일 (*.*)"
         # 여러 개를 한 번에 고를 수 있게 한다 - 사진은 보통 여러 장을 같이 보낸다
+        channel = self.active_channel()
         paths, _chosen = QFileDialog.getOpenFileNames(self, title, "", filters)
-        if not paths:
-            return
-        self._upload_queue.extend(paths)
+        if not paths or channel not in self._log_views:
+            return              # 고르는 사이 그 방에서 나왔다
+        self._upload_queue.extend((channel, path) for path in paths)
         self._start_next_upload()
 
     def _on_upload_progress(self, sent: int, total: int):
@@ -355,6 +362,11 @@ class ChatPage(QWidget):
 
         self.upload_bar.stop()
         channel, self._uploading_channel = self._uploading_channel, ""
+        if channel not in self._log_views:
+            # 올리는 사이 그 방에서 나왔거나 로그아웃했다. 결과를 **다른 방 입력줄에
+            # 붙이면 엉뚱한 방으로 나간다**(F03·B21) - 버린다
+            self._start_next_upload()
+            return
         if not url:
             # 조용히 실패하면 사람이 이유를 모른다
             if channel:
@@ -363,8 +375,13 @@ class ChatPage(QWidget):
                 gui_client.themed_warning(self, "올리기 실패", note)
             self._start_next_upload()
             return
-        if channel:
-            self.append_system(channel, note)
+        self.append_system(channel, note)
+        if channel != self.active_channel():
+            # 그 사이 다른 방으로 옮겼다. 입력줄은 지금 방 것이라 넣으면 그 방으로 나간다 -
+            # 원래 방에 주소를 남겨 둔다(안내 글은 끌어서 복사할 수 있다)
+            self.append_system(channel, f"다른 방을 보고 있어서 입력줄에 넣지 않았습니다: {url}")
+            self._start_next_upload()
+            return
         # 이미 쓰던 글이 있으면 뒤에 붙인다(덮어쓰면 쓰던 글이 날아간다)
         current = self.message_input.line.text()
         self.message_input.line.setText(f"{current} {url}".strip())
@@ -486,6 +503,8 @@ class ChatPage(QWidget):
         view = self._log_views.pop(channel, None)
         if view is None:
             return
+        # 그 방에 올리려고 줄 세운 것도 버린다(올리는 중인 것은 끝나면 버려진다)
+        self._upload_queue = [job for job in self._upload_queue if job[0] != channel]
         self.member_panel.forget_channel(channel)
         index = self.tabs.indexOf(view)
         if index >= 0:

@@ -206,6 +206,8 @@ def _build_system_label(text: str, ts: float = 0.0) -> QLabel:
     else:
         label = QLabel(f'<span style="color:#9a9cad"><i>* {decorated}</i></span>{when}')
     label.setObjectName("systemNotice")
+    # 안내 글도 끌어서 복사할 수 있게(예: 다른 방을 보는 사이 끝난 올리기 주소 - F03)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     label.setStyleSheet("QLabel#systemNotice { background: transparent; }")
     label.setAlignment(Qt.AlignmentFlag.AlignCenter)
     label.setWordWrap(True)

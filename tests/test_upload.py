@@ -158,6 +158,34 @@ for _ in range(4):
     app.processEvents()
 check("실패하면 이유를 채팅에 남긴다(조용히 넘어가지 않는다)", True)
 
+# 올리는 사이 다른 방으로 옮기면 지금 방 입력줄에 넣지 않는다(F03·B21 - 엉뚱한 방으로 나감)
+chat.add_channel("#other")
+chat.set_active_channel("#other")
+for _ in range(4):
+    app.processEvents()
+chat.message_input.line.setText("")
+chat._uploading_channel = "#room"
+chat._on_upload_done(f"{SERVER}/files/aabbccddeeff00112233445566/b.png", "b.png 올렸습니다.")
+for _ in range(4):
+    app.processEvents()
+check(f"다른 방을 보고 있으면 입력줄에 안 넣는다(지금 방 {chat.active_channel()})",
+      chat.active_channel() == "#other" and chat.message_input.line.text() == "",
+      chat.message_input.line.text())
+# 그 방에서 나왔으면 끝난 결과는 버린다
+chat._uploading_channel = "#gone"
+chat._on_upload_done(f"{SERVER}/files/aabbccddeeff00112233445566/c.png", "c.png 올렸습니다.")
+check("나온 방의 결과는 어디에도 안 붙인다", chat.message_input.line.text() == "",
+      chat.message_input.line.text())
+# 줄 선 것은 고른 방에 묶인다 - 그 방에서 나오면 버린다
+chat._upload_queue = [("#gone", "x.bin"), ("#other", "y.bin")]
+_begun = []
+_real_begin = chat._begin_upload
+chat._begin_upload = lambda path, channel: _begun.append((channel, path))
+chat._start_next_upload()
+chat._begin_upload = _real_begin
+check("나온 방에 줄 선 것은 건너뛰고 다음 것을 고른 방으로 올린다",
+      _begun == [("#other", "y.bin")], _begun)
+
 # ---------- 4) 실제 서버에 올려본다 ----------
 alive = False
 try:

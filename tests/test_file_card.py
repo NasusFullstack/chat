@@ -157,7 +157,7 @@ mime.setUrls([QUrl.fromLocalFile(dropped), QUrl.fromLocalFile(folder)])
 event = QDropEvent(QPoint(10, 10), Qt.DropAction.CopyAction, mime,
                    Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
 started = {}
-chat._begin_upload = lambda path: started.setdefault("path", path)
+chat._begin_upload = lambda path, channel="": started.setdefault("path", path)
 chat.dropEvent(event)
 # Qt는 경로를 '/'로 돌려주므로 글자 그대로 비교하면 안 된다
 check(f"끌어다 놓으면 올리기가 시작된다({_os.path.basename(started.get('path', ''))})",

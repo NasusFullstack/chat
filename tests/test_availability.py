@@ -173,7 +173,7 @@ check("왜인지 말풍선이 있다", btn.toolTip() == availability.UPLOAD_BLOC
 
 # 끌어다 놓기는 버튼을 안 거친다 - 거기서도 막혀야 한다
 started = []
-chat._begin_upload = lambda path: started.append(path)
+chat._begin_upload = lambda path, channel="": started.append(path)
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl  # noqa: E402
 from PySide6.QtGui import QDropEvent  # noqa: E402
 
