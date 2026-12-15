@@ -487,8 +487,9 @@ class MainWindow(QMainWindow):
         여기서는 그걸 그대로 제출하기만 하면 됨"""
         if self._auto_login_suppressed:
             return  # 사용자가 직접 로그아웃해서 돌아온 경우 - 다시 자동으로 들어가면 계정을 못 바꿈
-        # 그 사이 사람이 직접 로그인을 눌렀거나 화면을 떠났으면 겹쳐 보내지 않는다(A35)
-        if self._connecting or self.current_page() is not self.login_page:
+        # 그 사이 사람이 직접 로그인을 눌렀거나 로그인 전 화면을 떠났으면 겹쳐 보내지
+        # 않는다(A35). 시작화면도 "로그인 전"이다 - login_page 만 보면 안 된다(_is_pre_login)
+        if self._connecting or not self._is_pre_login():
             return
         prefs = login_prefs.load()
         if not availability.protocol_enabled(prefs.get("protocol") or "irc"):
