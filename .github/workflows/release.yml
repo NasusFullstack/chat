@@ -24,9 +24,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # **버전을 못 박는다**(R-23). stable 을 그때그때 받으면 같은 코드가 어느 날 갑자기
+      # 다른 Flutter 로 빌드된다. 이 PC 에서 시험을 돌린 버전과 같게 둔다
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.3'
           cache: true
 
       # **서명 키는 저장소에 없다.** 비밀값으로 받아 빌드할 때만 꺼내 쓴다.
@@ -46,9 +49,10 @@ jobs:
       - name: PC와 버전이 같은지 확인
         run: python tests/test_version_sync.py
 
+      # **운영 서버에 붙는 live 시험은 뺀다**(R-23). 태그 + dart_test.yaml + CHUPCHAT_LIVE 셋 다 막는다
       - name: 검사
         working-directory: mobile
-        run: flutter test
+        run: flutter test --exclude-tags live
 
       # **CPU 종류별로 따로 만든다.** 한 덩어리로 만들면 쓰지도 않는 32비트·x86 코드가
       # 같이 들어가서 49.7MB가 된다(실측). arm64만 담으면 17.3MB다 - 스토어 밖에서는

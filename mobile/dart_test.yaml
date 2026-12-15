@@ -1,0 +1,10 @@
+# 운영 서버(pdlab.kr)에 붙는 시험(test/live_*, 태그 live)은 기본 실행에서 뺀다(R-23, 12-15).
+# 12-15 에 live 시험이 실수로 운영 서버에 붙은 일이 있었다. 막이가 셋이다:
+#   1) 여기서 태그 live 를 건너뜀으로 둔다
+#   2) 각 live 파일이 --dart-define=CHUPCHAT_LIVE=true 없이는 아무것도 안 한다
+#   3) test/flutter_test_config.dart 가 pdlab.kr 로 가는 HTTP·WebSocket 을 막는다
+# 일부러 돌릴 때만:
+#   flutter test --tags live --run-skipped --dart-define=CHUPCHAT_LIVE=true
+tags:
+  live:
+    skip: "운영 서버 시험 - 기본 실행에서 뺌(dart_test.yaml)"

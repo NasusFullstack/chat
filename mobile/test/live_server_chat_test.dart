@@ -11,6 +11,7 @@
 ///
 /// 서버에 못 닿으면 **건너뛰고 그 사실을 말한다** - 조용히 통과시키면 "안 되는데
 /// 검사는 초록"이 된다.
+@Tags(['live'])
 library;
 
 import 'dart:convert';
@@ -113,7 +114,16 @@ class Peer {
   Future<void> close() => link.close();
 }
 
+/// 운영 서버(pdlab.kr)에 붙는 시험이다. 기본 실행에서는 돌지 않는다(R-23, 12-15 - live 시험이
+/// 실수로 운영 서버에 붙은 일이 있었다). 돌리려면 셋을 다 준다:
+///   flutter test --tags live --run-skipped --dart-define=CHUPCHAT_LIVE=true
+const bool _live = bool.fromEnvironment('CHUPCHAT_LIVE');
+
 void main() {
+  if (!_live) {
+    test('운영 서버 시험 - CHUPCHAT_LIVE 없이는 건너뜀', () {}, skip: 'live 시험');
+    return;
+  }
   late Map<String, Object?>? info;
 
   setUpAll(() async {

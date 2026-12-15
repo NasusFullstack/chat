@@ -14,6 +14,7 @@
 /// 깃허브에서 돌리면 서버가 막는다 - 클라우드 IP 가 공개 차단 목록에 올라 있어서
 /// "Proxy/Drone detected" 로 끊긴다. 우리 코드 문제가 아니므로 실패로 세면 안 된다.
 /// 이 길은 개발하는 컴퓨터에서 확인하고, 깃허브에서는 나머지만 본다.
+@Tags(['live'])
 library;
 
 import 'dart:async';
@@ -46,7 +47,16 @@ Future<bool> reachable() async {
   }
 }
 
+/// 운영 서버(pdlab.kr)에 붙는 시험이다. 기본 실행에서는 돌지 않는다(R-23, 12-15 - live 시험이
+/// 실수로 운영 서버에 붙은 일이 있었다). 돌리려면 셋을 다 준다:
+///   flutter test --tags live --run-skipped --dart-define=CHUPCHAT_LIVE=true
+const bool _live = bool.fromEnvironment('CHUPCHAT_LIVE');
+
 void main() {
+  if (!_live) {
+    test('운영 서버 시험 - CHUPCHAT_LIVE 없이는 건너뜀', () {}, skip: 'live 시험');
+    return;
+  }
   // 믿기로 한 인증서는 기기에 적어둔다. 검사에서는 빈 상태로 시작한다
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
