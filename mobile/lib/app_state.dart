@@ -512,7 +512,9 @@ class AppState extends ChangeNotifier {
 
   /// 들어가 있는 채널을 적어둔다(다음에 켤 때 그대로 들어가게).
   void _rememberRooms() {
-    if (_rejoining || !loggedIn || host.isEmpty) return;
+    // **이름 기억을 껐으면 방 목록도 적지 않는다**(A-016 10번, C-E26). 같은 폰을 같이 쓰는
+    // 사람에게 내가 들어간 방이 남으면 안 된다 - 적어 둔 것은 접속이 끝날 때 지운다(login_store)
+    if (_rejoining || !loggedIn || host.isEmpty || !rememberLogin) return;
     final now = List<String>.of(channels);
     final kind = chatKind;
     _roomWrite =

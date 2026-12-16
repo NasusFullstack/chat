@@ -136,7 +136,9 @@ Future<LastLogin> loadLastLogin([ChatKind kind = ChatKind.irc]) async {
 /// 기억해두면 다음에도 같은 실패로 시작한다.
 ///
 /// [remember]가 꺼져 있으면 서버 주소만 남기고 **이름은 지운다.** 남의 폰을 잠깐
-/// 쓰거나 둘이 번갈아 쓰는 경우에 이름이 남아 있으면 안 된다.
+/// 쓰거나 둘이 번갈아 쓰는 경우에 이름이 남아 있으면 안 된다. 그 이름으로 들어갔던
+/// **방 목록과 옛 열쇠의 이름도 같이 지운다**(A-016 10번, C-E26) - 이름만 지우면 방
+/// 목록으로 누가 어디에 들어갔는지가 남는다.
 Future<void> saveLastLogin({
   required String host,
   required int port,
@@ -156,8 +158,31 @@ Future<void> saveLastLogin({
     await store.setBool(_key(kind, 'secure'), secure);
     await store.setBool(_key(kind, 'remember'), remember);
     await store.setBool(_key(kind, 'auto'), auto);
+    if (!remember) await forgetName(nick, store: store);
   } on Object {
     // 못 적어도 이번 접속은 되어 있다
+  }
+}
+
+/// 이 이름의 흔적을 지운다 - 옛 열쇠(`login_nick`, v2.6.8 까지)에 남은 이름과, 어느 서버에서든
+/// 이 이름으로 적어 둔 방 목록(A-016 10번). 다른 이름의 방 목록은 건드리지 않는다.
+Future<void> forgetName(String nick, {SharedPreferences? store}) async {
+  if (nick.isEmpty) return;
+  try {
+    final prefs = store ?? await SharedPreferences.getInstance();
+    // 옛 열쇠는 한 칸뿐이라 누구 이름이든 지운다(새 열쇠가 생긴 뒤로는 읽히지도 않는다)
+    await prefs.remove('login_nick');
+    // 열쇠 모양: rooms_<무리 id 24자>_<이름 소문자>
+    final suffix = '_${nick.toLowerCase()}';
+    for (final key in prefs.getKeys().toList()) {
+      if (key.startsWith('rooms_') &&
+          key.endsWith(suffix) &&
+          key.length == 'rooms_'.length + relay.idChars + suffix.length) {
+        await prefs.remove(key);
+      }
+    }
+  } on Object {
+    // 못 지워도 다음에 끌 때 다시 지운다
   }
 }
 

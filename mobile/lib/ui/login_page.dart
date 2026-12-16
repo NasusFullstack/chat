@@ -382,6 +382,8 @@ class _LoginPageState extends State<LoginPage>
                           }
                         }),
                         title: const Text('이름 기억하기'),
+                        // 끄면 무엇이 지워지는지를 **끄기 전에** 보인다(A-016 10번)
+                        subtitle: const Text(rememberHelp),
                       ),
                       // **서버 채팅은 알아서 들어갈 수 없다** - 비밀번호를 기기에
                       // 안 남기기 때문이다. 켜 둘 수 있게 보여주면 거짓말이 된다
