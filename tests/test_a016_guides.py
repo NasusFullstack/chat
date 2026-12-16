@@ -175,6 +175,18 @@ check("채널명 칸 설명에 「한 번에 하나」가 있다", "쉼표" in p
 check("채널 비밀번호 칸 설명에 「SSL 일 때만」이 있다", "SSL" in page.key_input.toolTip())
 check("로그인 화면은 IRC 로 열린다", lpage.protocol_combo.currentData() == "irc")
 check("IRC 비밀번호 칸에 설명이 있다", "SSL" in lpage.pw_input.toolTip(), lpage.pw_input.toolTip())
+check("비밀번호 칸 설명에 「바꾸면 비운다」가 있다(IRC)",
+      login_page.PASSWORD_CLEARS_TIP in lpage.pw_input.toolTip())
+lpage.pw_input.setText("secret")
+lpage.host_input.textEdited.emit("other.example")
+check("접속할 곳을 사람이 바꾸면 정말로 비운다(설명과 같다)", lpage.pw_input.text() == "")
+# 시험에서는 막아 둔 서버 채팅도 열려 있다(run_all 의 CHUPCHAT_OPEN_ALL)
+lpage.protocol_combo.setCurrentIndex(lpage.protocol_combo.findData("server"))
+check("서버 채팅 비밀번호 칸에도 「바꾸면 비운다」 설명",
+      lpage.protocol_combo.currentData() == "server"
+      and lpage.pw_input.toolTip() == login_page.PASSWORD_CLEARS_TIP,
+      (lpage.protocol_combo.currentData(), lpage.pw_input.toolTip()))
+lpage.protocol_combo.setCurrentIndex(lpage.protocol_combo.findData("irc"))
 
 # ---------- 창 전체: 로그아웃·놓친 대화·아이콘 거절·옮기기 알림 ----------
 w = g.MainWindow()

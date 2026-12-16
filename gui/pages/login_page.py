@@ -21,8 +21,10 @@ from version import APP_VERSION
 # 마우스를 올리면 뜨는 설명(A-016). 비밀번호·채널 비밀번호를 SSL 일 때만 보내게 바뀐 것을 미리 알린다
 SSL_TIP = ("켜면 주고받는 글과 비밀번호를 암호화합니다(권장).\n"
            "끄면 같은 와이파이에서 엿볼 수 있어, 비밀번호와 채널 비밀번호는 보내지 않습니다.")
+# 접속할 곳을 바꾸면 비밀번호 칸이 저절로 비는 것(F05·A42)을 미리 알린다 - 모르면 칸이 왜 비었나 헷갈린다
+PASSWORD_CLEARS_TIP = "접속할 곳(주소·포트·암호화 등)을 바꾸면 이 칸을 비웁니다. 다른 서버로 비밀번호가 가지 않게요."
 IRC_PASSWORD_TIP = ("서버 계정(NickServ 등) 비밀번호예요. 없으면 비워 두세요.\n"
-                    "「SSL 암호화 사용」을 켰을 때만 보냅니다.")
+                    "「SSL 암호화 사용」을 켰을 때만 보냅니다.\n" + PASSWORD_CLEARS_TIP)
 
 
 class LoginPage(QWidget):
@@ -269,7 +271,7 @@ class LoginPage(QWidget):
         else:
             self.user_input.setPlaceholderText("아이디")
             self.pw_input.setPlaceholderText("비밀번호")
-            self.pw_input.setToolTip("")
+            self.pw_input.setToolTip(PASSWORD_CLEARS_TIP)
         self.register_btn.setVisible(not is_irc)
         self.login_btn.setText("접속" if is_irc else "로그인")
 
