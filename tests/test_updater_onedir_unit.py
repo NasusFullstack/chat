@@ -100,6 +100,25 @@ checks.append(("우리 저장소 주소가 아니면 받지 않는다", updater.
 updater.urllib.request.urlopen = answer([SETUP], prerelease=True)
 checks.append(("시험판(prerelease) 표시가 있으면 안 받는다", updater.check_for_update() is None))
 
+
+# ---- 정식 태그 꼴 vX.Y.Z 만 (H-A22, A-016 1번) ----
+def tagged(tag):
+    url = (f"https://github.com/{updater.GITHUB_REPO}/releases/download/"
+           f"{tag}/{updater.INSTALLER_ASSET_NAME}")
+    asset = dict(SETUP, browser_download_url=url)
+    return lambda req, timeout=None: FakeResponse(
+        _json.dumps({"tag_name": tag, "assets": [asset]}).encode("utf-8"))
+
+
+_major = int(APP_VERSION.split("-")[0].split(".")[0]) + 1
+for bad in (f"v{_major}.0.0.1", f"v{_major}.0.0-beta.1", f"{_major}.0.0", f"test-v{_major}.0.0",
+            f"v{_major}.0", f"V{_major}.0.0", f"v{_major}.0.0 ", "v٣.0.0"):
+    updater.urllib.request.urlopen = tagged(bad)
+    checks.append((f"정식 꼴이 아닌 태그는 안 받는다({bad!r})", updater.check_for_update() is None))
+updater.urllib.request.urlopen = tagged(f"v{_major}.10.3")
+_ok = updater.check_for_update()
+checks.append(("정식 꼴(vX.Y.Z) 태그는 받는다", _ok is not None and _ok["version"] == f"v{_major}.10.3"))
+
 for broken in (b"[]", b'{"tag_name": 5, "assets": []}', b'{"tag_name": "v9.0.0", "assets": "x"}',
                '{"tag_name": "v٢.0.0", "assets": []}'.encode("utf-8")):
     updater.urllib.request.urlopen = lambda req, timeout=None, b=broken: FakeResponse(b)

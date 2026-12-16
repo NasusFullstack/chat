@@ -60,6 +60,10 @@ MAX_UPDATE_ATTEMPTS = 3
 # 받는 주소도 정해 둔다: 우리 저장소의 그 태그 그 이름(https://github.com/…/releases/download/…)
 # 이고, 넘겨 가는 곳도 GitHub 파일 서버여야 한다.
 _DIGEST_OK = re.compile(r"^sha256:[0-9a-fA-F]{64}$")
+# 정식 자동 업데이트는 `vX.Y.Z` 꼴 태그만 받는다(H-A22, A-016 1번, 12-16).
+# 정식 릴리스는 모두 이 꼴이다. 이 꼴이 아닌 것(옛 v2.0.x.y, -beta·test 판)은 사람이 직접
+# 받는 판이라 저절로 깔지 않는다. `\d` 는 아랍 숫자 같은 글자도 맞으므로 0-9 로만 적는다
+_RELEASE_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 _DOWNLOAD_HOSTS = {"github.com", "objects.githubusercontent.com",
                    "release-assets.githubusercontent.com"}
 MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024
@@ -151,6 +155,8 @@ def check_for_update() -> dict | None:
     assets = data.get("assets")
     if not isinstance(latest_tag, str) or not latest_tag or not isinstance(assets, list):
         return None
+    if not _RELEASE_TAG.fullmatch(latest_tag):
+        return None          # 정식 꼴(vX.Y.Z)이 아닌 태그 - 저절로 깔지 않는다(H-A22)
     if _parse_version(latest_tag) <= _parse_version(APP_VERSION):
         return None
 

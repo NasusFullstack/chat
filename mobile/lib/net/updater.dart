@@ -49,6 +49,10 @@ List<int> _parts(String version) => version
     .map((p) => int.tryParse(p) ?? 0)
     .toList();
 
+/// 정식 릴리스 태그 꼴(`v2.7.3`). 이 꼴이 아닌 태그(옛 `v2.0.x.y`, `-beta`·`test` 판)는
+/// 사람이 직접 받는 판이라 업데이트 알림을 띄우지 않는다(H-A22, A-016 1번, PC 와 같게).
+final RegExp releaseTag = RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+$');
+
 /// [candidate]가 [current]보다 새 버전인가.
 bool isNewer(String candidate, String current) {
   final a = _parts(candidate);
@@ -76,7 +80,7 @@ class Updater {
       if (body is! Map) return null;
 
       final tag = '${body['tag_name'] ?? ''}';
-      if (tag.isEmpty || !isNewer(tag, currentVersion)) return null;
+      if (!releaseTag.hasMatch(tag) || !isNewer(tag, currentVersion)) return null;
 
       // APK가 안 올라간 릴리즈일 수도 있다(PC만 낸 경우). 그러면 알릴 이유가 없다
       final assets = body['assets'];

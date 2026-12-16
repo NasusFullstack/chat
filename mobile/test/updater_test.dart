@@ -47,6 +47,17 @@ void main() {
     expect(isNewer('2.6.2.1', '2.6.2'), isFalse);
   });
 
+  test('정식 태그 꼴(vX.Y.Z)만 업데이트로 본다 (H-A22)', () {
+    expect(releaseTag.hasMatch('v2.7.3'), isTrue);
+    expect(releaseTag.hasMatch('v10.0.12'), isTrue);
+    for (final bad in [
+      'v2.0.1.4', 'v2.8.0-beta.1', '2.8.0', 'test-v2.8.0', 'v2.8', 'V2.8.0',
+      'v2.8.0 ', 'v٣.0.0', ''
+    ]) {
+      expect(releaseTag.hasMatch(bad), isFalse, reason: bad);
+    }
+  });
+
   test('릴리즈에서 찾는 파일 이름이 워크플로와 같다', () {
     // 이름이 어긋나면 APK가 올라와 있어도 "새 버전 없음"으로 보인다.
     // .github/workflows/release.yml 의 "APK 이름 붙이기" 와 같아야 한다
