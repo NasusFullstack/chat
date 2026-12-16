@@ -165,9 +165,10 @@ class _KeyWin:
         pass
 
 
-def _login_as(win, nick, host="home.pdlab.kr"):
+def _login_as(win, nick, host="home.pdlab.kr", use_ssl=True):
+    # use_ssl: 진짜 LoginRequest 에는 늘 있다 - 세션이 열쇠를 보내도 되는지 이것으로 안다(A-016 8번)
     MainWindow._start_session(win, SimpleNamespace(
-        is_irc=True, protocol="irc", host=host, port=6697, user_id=nick))
+        is_irc=True, protocol="irc", host=host, port=6697, user_id=nick, use_ssl=use_ssl))
 
 
 _kw = _KeyWin()
@@ -182,6 +183,10 @@ check("같은 서버라도 다른 아이디면 열쇠를 잇지 않는다",
 _kw.session.channel_keys["#비밀방"] = "열쇠2"
 _login_as(_kw, "두리", host="other.invalid")
 check("다른 서버면 열쇠를 잇지 않는다", _kw.session.channel_keys == {}, _kw.session.channel_keys)
+check("SSL 로 들어가면 세션이 암호화된 통로로 안다", _kw.session.transport_encrypted is True)
+_login_as(_kw, "두리", host="other.invalid", use_ssl=False)
+check("SSL 을 끄고 들어가면 세션이 열쇠를 보내지 않는 통로로 안다(A-016 8번)",
+      _kw.session.transport_encrypted is False)
 
 # ---------- 1-0) 받아오기: 경계 줄·모양 틀린 줄·늦게 온 옛 답은 버린다(B34) ----------
 class _Sig:
@@ -314,14 +319,18 @@ from types import SimpleNamespace as _NS  # noqa: E402
 from gui.main_window import MainWindow as _MW  # noqa: E402
 
 _pub = []
-_fake = _NS(my_id="몽키", _my_avatar_b64=None,
-            profile_sync=_NS(publish=lambda nick, avatar, client=None: _pub.append(avatar)))
+_refusal_hooks = []
+# on_refused: 고치기 창에서 바꿨을 때만 거절을 알린다(A-016) - 로그인 때는 None
+_fake = _NS(my_id="몽키", _my_avatar_b64=None, _profile_refused=lambda status, text: None,
+            profile_sync=_NS(publish=lambda nick, avatar, client=None, on_refused=None:
+                             (_pub.append(avatar), _refusal_hooks.append(on_refused is not None))))
 _MW.publish_my_profile(_fake)
 _MW.publish_my_profile(_fake, editing=True)
 _fake._my_avatar_b64 = "QUJD"
 _MW.publish_my_profile(_fake)
 check("로그인 때 아이콘이 없으면 칸을 안 보내고(None), 고치기 창에서 지우면 빈 값, 있으면 그 값",
       _pub == [None, "", "QUJD"], _pub)
+check("거절 알림은 고치기 창에서 바꿨을 때만 건다", _refusal_hooks == [False, True, False], _refusal_hooks)
 
 # ---------- 1-1-2) IRC 귓속말은 채널 기록(/logs)에 올리지 않는다(F27) ----------
 import irc_protocol as _irc  # noqa: E402
