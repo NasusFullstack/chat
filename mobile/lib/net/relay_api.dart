@@ -53,6 +53,9 @@ class ProfileApi {
   /// 이미 물어본 사람 - 다시 안 묻는다(PC가 CTCP를 아껴 묻는 것과 같은 이유).
   final Set<String> _asked = {};
 
+  /// 이 서버에서 그 이름의 프로필 자리. 프로필 표도 이 자리마다 따로 적는다
+  String whoFor(String nick) => relay.whoId(protocol, host, port, nick);
+
   /// 마지막으로 올렸을 때 서버의 답 번호(0 = 답을 못 받음). 403 이면 이 폰에 표가 없어
   /// 서버가 고치기를 거절한 것이다(A-016 6번 - 화면이 그 뜻을 풀어 준다)
   int lastStatus = 0;
@@ -68,7 +71,7 @@ class ProfileApi {
   Future<String?> publish(String nick,
       {String? avatar, ClientInfo? client, String token = ''}) async {
     if (nick.isEmpty) return null;
-    final who = relay.whoId(protocol, host, port, nick);
+    final who = whoFor(nick);
     try {
       final response = await http
           .put(

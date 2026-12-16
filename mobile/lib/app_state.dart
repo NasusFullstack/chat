@@ -26,6 +26,7 @@ import 'login_store.dart';
 import 'net/reconnect.dart';
 import 'net/relay_api.dart';
 import 'prefs.dart';
+import 'profile_tokens.dart';
 
 /// 화면에 한 줄로 그려지는 것.
 class ChatLine {
@@ -72,11 +73,11 @@ const unvouchedNoteText =
 /// 서버가 내 프로필 고치기를 거절했을 때(403) 설정 화면에 보일 말(A-016 6번).
 /// 폰은 프로필 표를 메모리에만 둬서 앱을 다시 켜면 잃는다 - 다음 묶음에서 고친다
 const profileLockedNoteText =
-    '이 폰은 지금 내 프로필을 고칠 수 없어요. 앱을 껐다 켜면 프로필 표를 잊어버리는 문제 '
-    '때문이에요(다음 업데이트에서 고칩니다). 얼굴 그림은 그대로지만 「춥채팅 모바일」 표시가 '
-    '새로 안 적히고, 다른 사람이 받는 지난 대화에서 내 말이 「(확인 안 됨)」으로 보일 수 있어요. '
-    '급하면 관리자에게 관리 화면의 「프로필 표 되돌리기」를 부탁한 뒤 다시 접속하세요'
-    '(앱을 껐다 켜면 다시 막힙니다).';
+    '이 폰은 지금 내 프로필을 고칠 수 없어요. 예전 버전이 앱을 껐다 켤 때 프로필 표를 '
+    '잊어버렸거나, 이 이름이 다른 기기에 묶여 있어서예요. 얼굴 그림은 그대로지만 「춥채팅 모바일」 '
+    '표시가 새로 안 적히고, 다른 사람이 받는 지난 대화에서 내 말이 「(확인 안 됨)」으로 보일 수 '
+    '있어요. 관리자에게 관리 화면의 「프로필 표 되돌리기」를 부탁한 뒤 다시 접속하세요. '
+    '이제는 받은 표를 폰에 남겨서, 한 번 풀리면 앱을 껐다 켜도 다시 막히지 않아요.';
 
 class AppState extends ChangeNotifier {
   AppState() {
@@ -163,6 +164,10 @@ class AppState extends ChangeNotifier {
 
   /// 시험용: 세션을 직접 꽂는다(귓속말이 보일 방 맞추기 등을 서버 없이 본다)
   set sessionForTest(ChatPort session) => _session = session;
+
+  /// 시험용: 프로필 창구를 접속 없이 꽂는다(표를 폰에 남기는지 서버 없이 본다)
+  @visibleForTesting
+  set profilesForTest(ProfileApi api) => _profiles = api;
   final FileApi files = FileApi();
 
   /// 사람마다의 아이콘(base64). 서버에서 받아온다 - 상대가 접속해 있지 않아도 보인다
@@ -224,8 +229,41 @@ class AppState extends ChangeNotifier {
   /// 내가 무엇인지(버전 포함). 로그인할 때 받아 서버에 적는다
   ClientInfo _me = const ClientInfo();
 
-  /// 내 프로필을 고칠 수 있는 표. 없으면 서버가 안 고쳐준다
-  String _profileToken = '';
+  /// 내 프로필을 고칠 수 있는 표 - **자리(whoId)마다 하나**. 없으면 서버가 안 고쳐준다.
+  /// 폰에 남겨서 앱을 껐다 켜도 그대로다(A-016 6번 - 예전엔 메모리에만 있어 껐다 켜면
+  /// 403). 읽고 적는 것은 `profile_tokens.dart`
+  final Map<String, String> _profileTokens = {};
+
+  /// 폰에 남긴 표를 읽었나(한 번만 읽는다)
+  Future<void>? _tokensLoaded;
+
+  /// 표를 적는 일은 차례대로(CLAUDE.md 11-8)
+  Future<void> _tokenWrite = Future<void>.value();
+
+  /// 표 쓰기가 다 끝났을 때(시험용)
+  Future<void> get profileTokensWritten => _tokenWrite;
+
+  Future<void> _loadTokens() => _tokensLoaded ??= loadProfileTokens().then((saved) {
+        // 읽는 사이 새로 받은 표가 있으면 그것이 이긴다
+        saved.forEach((who, token) => _profileTokens.putIfAbsent(who, () => token));
+      });
+
+  /// 지금 내 이름 자리의 표(없으면 빈 글자)
+  String get _profileToken {
+    final profiles = _profiles;
+    if (profiles == null || myId.isEmpty) return '';
+    return _profileTokens[profiles.whoFor(myId)] ?? '';
+  }
+
+  /// 서버가 준 표를 기억하고 폰에 적는다
+  void _keepToken(String nick, String? token) {
+    final profiles = _profiles;
+    if (profiles == null || nick.isEmpty || token == null || token.isEmpty) return;
+    final who = profiles.whoFor(nick);
+    if (_profileTokens[who] == token) return;
+    _profileTokens[who] = token;
+    _tokenWrite = _tokenWrite.then((_) => saveProfileToken(who, token));
+  }
 
   /// 서버가 이 폰의 프로필 고치기를 거절했나(표가 없음, 403). 설정 화면이 풀이를 보인다(A-016 6번)
   bool profileLocked = false;
@@ -356,6 +394,8 @@ class AppState extends ChangeNotifier {
     _me = ourClient(appVersion);
     final where = kind.wireName;
     _profiles = ProfileApi(where, host, port);
+    // 폰에 남긴 표를 미리 읽어 둔다 - 놓친 대화를 올릴 때도 「이건 내 말」 확인에 쓴다
+    unawaited(_loadTokens());
     files.group = relay.groupId(where, host, port);
     unawaited(files.refreshLimits());
     // **대화가 없어도 뭔가 오가게 한다.** 통신사·공유기는 조용한 연결을 한참 뒤
@@ -756,9 +796,11 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------- 중계 서버 기능
   /// 내 아이콘을 서버에 올린다(내가 꺼져 있어도 남에게 보이게).
   Future<void> publishProfile(String avatarB64) async {
-    final token = await _profiles?.publish(myId,
+    await _loadTokens();
+    final nick = myId;
+    final token = await _profiles?.publish(nick,
         avatar: avatarB64, client: _me.known ? _me : null, token: _profileToken);
-    if (token != null && token.isNotEmpty) _profileToken = token;
+    _keepToken(nick, token);
     avatars[myId] = avatarB64;
     notifyListeners();
   }
@@ -784,10 +826,12 @@ class AppState extends ChangeNotifier {
   /// 보내게 되는데, 그러면 그 사람이 PC에서 정해둔 얼굴이 서버에서 지워진다.
   Future<void> publishClient() async {
     if (!_me.known || myId.isEmpty) return;
+    await _loadTokens();
     final profiles = _profiles;
-    final token = await profiles?.publish(myId,
+    final nick = myId;
+    final token = await profiles?.publish(nick,
         client: _me, token: _profileToken);
-    if (token != null && token.isNotEmpty) _profileToken = token;
+    _keepToken(nick, token);
     // 표가 없다고 거절됐다 - 말없이 두면 「춥채팅 모바일」 표시가 왜 안 바뀌나 모른다(A-016 6번)
     profileLocked = profiles?.lastStatus == 403;
     clients[myId] = _me;

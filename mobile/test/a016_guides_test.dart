@@ -208,7 +208,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(profileLockedNoteText), findsOneWidget);
       expect(profileLockedNoteText, contains('「프로필 표 되돌리기」'));
-      expect(profileLockedNoteText, contains('다음 업데이트'));
+      expect(profileLockedNoteText, contains('껐다 켜도 다시 막히지 않아요'),
+          reason: '표를 폰에 남기게 고친 뒤로는 「다음 업데이트에서 고칩니다」가 틀린 말이다');
+      expect(profileLockedNoteText, isNot(contains('다음 업데이트')));
     });
   });
 
