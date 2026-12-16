@@ -249,7 +249,8 @@ class IrcProtocol(CommonCommands):
         if raw.command in irc_protocol.NICK_COLLISION_NUMERICS:
             self._on_nick_collision(session, raw)
         elif raw.command in irc_protocol.CHANNEL_JOIN_ERROR_NUMERICS:
-            session.emit(events.ChannelJoinFailed("", raw.trailing or "채널 입장에 실패했습니다."))
+            session.emit(events.ChannelJoinFailed(
+                "", irc_protocol.channel_join_error_text(raw.command, raw.trailing)))
         elif self._is_reportable_numeric(raw.command):
             # /whois, /list, /topic 같은 명령의 응답과 각종 오류(4xx/5xx)를 그대로 보여줌.
             # 이게 없으면 명령은 나가는데 답이 화면에 아무것도 안 떠서 먹통처럼 보임

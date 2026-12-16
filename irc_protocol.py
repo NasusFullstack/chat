@@ -310,6 +310,22 @@ def channel_name_problem(name: str) -> str:
     return ""
 
 
+# 채널 비밀번호가 틀리거나 빠져 입장이 거절됐을 때(475). 서버 글은 영어(「Cannot join channel (+k)」)라
+# 무엇이 왜 안 됐는지 모른다 - 다른 아이디로 다시 로그인하면 열쇠를 잇지 않게 바뀐 것(H-A06)도
+# 이 거절로 나타나므로 같이 알린다(A-016 헷갈림 막기). 모바일 core/irc_protocol.dart 와 글자까지 같다
+BAD_CHANNEL_KEY_TEXT = ("이 방은 채널 비밀번호가 맞아야 들어갈 수 있어요. 다시 들어갈 때 「채널 비밀번호」 칸에 "
+                        "넣어 주세요(다른 아이디로 다시 로그인하면 앞서 넣은 비밀번호는 이어 쓰지 않아요).")
+ERR_BADCHANNELKEY = "475"
+
+
+def channel_join_error_text(command: str, trailing: str) -> str:
+    """방 입장 거절(403·405·471·473·474·475)을 사람에게 보여 줄 말. 475 만 우리 말로 풀고
+    나머지는 서버 글을 그대로 둔다(예전과 같다)."""
+    if command == ERR_BADCHANNELKEY:
+        return BAD_CHANNEL_KEY_TEXT
+    return trailing or "채널 입장에 실패했습니다."
+
+
 def format_ctcp_version_request(nick: str) -> str:
     """그 사람에게 '무슨 프로그램 쓰세요?'라고 묻는 줄."""
     return format_privmsg(nick, f"{CTCP_DELIM}{VERSION_CTCP_TAG}{CTCP_DELIM}")

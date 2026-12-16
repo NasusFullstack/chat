@@ -139,6 +139,19 @@ for raw, want in (("#a,#b", irc_protocol.MULTI_CHANNEL_TEXT),
 check("평범한 방 이름은 문제없다",
       irc_protocol.channel_name_problem(" #친구들 ") == "" and irc_protocol.channel_name_problem("일반") == "")
 
+# 채널 비밀번호가 틀려 거절(475)되면 영어 서버 글 대신 왜·어떻게(다른 아이디로 다시 로그인하면 안 잇는다)
+seen.clear()
+s.handle_incoming(irc_protocol.parse_line(":irc.example 475 me #비밀 :Cannot join channel (+k)"))
+failed = [e for e in seen if isinstance(e, events.ChannelJoinFailed)]
+check("채널 비밀번호 거절(475)은 우리 말로 왜·어떻게를 알린다",
+      failed and failed[0].text == irc_protocol.BAD_CHANNEL_KEY_TEXT
+      and "「채널 비밀번호」" in failed[0].text, failed)
+seen.clear()
+s.handle_incoming(irc_protocol.parse_line(":irc.example 473 me #초대 :Cannot join channel (+i)"))
+failed = [e for e in seen if isinstance(e, events.ChannelJoinFailed)]
+check("다른 입장 거절은 서버 글 그대로(예전과 같다)",
+      failed and failed[0].text == "Cannot join channel (+i)", failed)
+
 srv_sent, srv_seen = [], []
 server = build_session("server", "chupchat", 0, transport=srv_sent.append, on_event=srv_seen.append)
 check("서버 채팅에는 IRC 방 이름 규칙(쉼표)이 없다",

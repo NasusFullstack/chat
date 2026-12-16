@@ -141,8 +141,7 @@ class ChatSession implements ChatPort {
     } else if (nickCollisionNumerics.contains(msg.command)) {
       _onNickCollision(this, msg);
     } else if (channelJoinErrorNumerics.contains(msg.command)) {
-      emit(ChannelJoinFailed(
-          '', msg.trailing.isEmpty ? '채널 입장에 실패했습니다.' : msg.trailing));
+      emit(ChannelJoinFailed('', channelJoinErrorText(msg.command, msg.trailing)));
     } else if (_isReportableNumeric(msg.command)) {
       // 명령을 보냈는데 답이 화면에 하나도 안 뜨면 먹통처럼 보인다.
       // 그래서 4xx/5xx 와 몇몇 안내 응답은 그대로 보여준다

@@ -83,6 +83,17 @@ void main() {
     expect(channelNameProblem('#방 열쇠'), spaceInChannelText);
   });
 
+  test('방 입장 거절 문구가 PC와 같다 - 채널 비밀번호(475)는 우리 말로 (A-016)', () {
+    final list = cases['channel_join_error_text'] as List;
+    expect(list, isNotEmpty);
+    for (final raw in list) {
+      final c = raw as Map<String, dynamic>;
+      expect(channelJoinErrorText(c['command'] as String, c['trailing'] as String), c['out'],
+          reason: '입력: ${c['command']} "${c['trailing']}"');
+    }
+    expect(channelJoinErrorText('475', 'Cannot join channel (+k)'), badChannelKeyText);
+  });
+
   test('숨김 프레임 판별이 PC와 같다', () {
     // 잘려서 해석에 실패해도 채팅으로 새면 안 된다 - PC에서 잘린 base64가 채팅에
     // 그대로 쏟아진 사고가 있었다

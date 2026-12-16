@@ -237,6 +237,18 @@ String channelNameProblem(String name) {
   return '';
 }
 
+/// 채널 비밀번호가 틀리거나 빠져 입장이 거절됐을 때(475) - 서버 글은 영어라 우리 말로 푼다
+/// (A-016 헷갈림 막기). PC irc_protocol.py BAD_CHANNEL_KEY_TEXT 와 글자까지 같다
+const String badChannelKeyText =
+    '이 방은 채널 비밀번호가 맞아야 들어갈 수 있어요. 다시 들어갈 때 「채널 비밀번호」 칸에 '
+    '넣어 주세요(다른 아이디로 다시 로그인하면 앞서 넣은 비밀번호는 이어 쓰지 않아요).';
+
+/// 방 입장 거절을 사람에게 보여 줄 말. 475 만 우리 말로 풀고 나머지는 서버 글 그대로
+String channelJoinErrorText(String command, String trailing) {
+  if (command == '475') return badChannelKeyText;
+  return trailing.isEmpty ? '채널 입장에 실패했습니다.' : trailing;
+}
+
 /// 상대가 "무슨 프로그램 쓰세요?"라고 물어본 것인가(CTCP VERSION).
 ///
 /// 답을 해야 PC 앱의 참여자 목록에 **춥채팅 배지 + 폰 표시**가 같이 뜬다.

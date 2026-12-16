@@ -368,6 +368,38 @@
    "out": ""
   }
  ],
+ "channel_join_error_text": [
+  {
+   "command": "475",
+   "trailing": "Cannot join channel (+k)",
+   "out": "이 방은 채널 비밀번호가 맞아야 들어갈 수 있어요. 다시 들어갈 때 「채널 비밀번호」 칸에 넣어 주세요(다른 아이디로 다시 로그인하면 앞서 넣은 비밀번호는 이어 쓰지 않아요)."
+  },
+  {
+   "command": "475",
+   "trailing": "",
+   "out": "이 방은 채널 비밀번호가 맞아야 들어갈 수 있어요. 다시 들어갈 때 「채널 비밀번호」 칸에 넣어 주세요(다른 아이디로 다시 로그인하면 앞서 넣은 비밀번호는 이어 쓰지 않아요)."
+  },
+  {
+   "command": "473",
+   "trailing": "Cannot join channel (+i)",
+   "out": "Cannot join channel (+i)"
+  },
+  {
+   "command": "471",
+   "trailing": "",
+   "out": "채널 입장에 실패했습니다."
+  },
+  {
+   "command": "474",
+   "trailing": "Cannot join channel (+b)",
+   "out": "Cannot join channel (+b)"
+  },
+  {
+   "command": "403",
+   "trailing": "No such channel",
+   "out": "No such channel"
+  }
+ ],
  "is_ctcp_frame": [
   {
    "text": "\u0001VERSION\u0001",

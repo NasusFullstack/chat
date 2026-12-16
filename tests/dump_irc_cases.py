@@ -83,6 +83,7 @@ def dump() -> dict:
         "split": [],
         "normalize_channel": [],
         "channel_name_problem": [],
+        "channel_join_error_text": [],
         "is_ctcp_frame": [],
         "is_version_request": [],
         "names_reply": [],
@@ -134,6 +135,14 @@ def dump() -> dict:
     for name in list(CHANNEL_NAMES) + ["#a,#b", "a, b", ",", "#방 열쇠", " #친구들 ", "#a\tb"]:
         cases["channel_name_problem"].append(
             {"name": name, "out": irc_protocol.channel_name_problem(name)})
+
+    # 방 입장 거절 문구(A-016 헷갈림 막기) - 475 만 우리 말, 나머지는 서버 글 그대로
+    for command, trailing in [("475", "Cannot join channel (+k)"), ("475", ""),
+                              ("473", "Cannot join channel (+i)"), ("471", ""),
+                              ("474", "Cannot join channel (+b)"), ("403", "No such channel")]:
+        cases["channel_join_error_text"].append(
+            {"command": command, "trailing": trailing,
+             "out": irc_protocol.channel_join_error_text(command, trailing)})
 
     for text in FRAME_TEXTS:
         cases["is_ctcp_frame"].append(
