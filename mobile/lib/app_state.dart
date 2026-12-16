@@ -72,10 +72,11 @@ const unvouchedNoteText =
 /// 서버가 내 프로필 고치기를 거절했을 때(403) 설정 화면에 보일 말(A-016 6번).
 /// 폰은 프로필 표를 메모리에만 둬서 앱을 다시 켜면 잃는다 - 다음 묶음에서 고친다
 const profileLockedNoteText =
-    '이 폰은 지금 내 프로필을 고칠 수 없어요. 앱을 다시 켜면 프로필 표를 잊어버리는 문제 '
-    '때문이에요(다음 업데이트에서 고칩니다). 얼굴 그림은 그대로 보이지만, 「춥채팅 모바일」 '
-    '표시가 새로 적히지 않고 놓친 대화에서 내 말이 「(확인 안 됨)」으로 보일 수 있어요. '
-    '급하면 관리자에게 「프로필 표 풀어 주기」를 부탁하세요(앱을 다시 켜기 전까지 됩니다).';
+    '이 폰은 지금 내 프로필을 고칠 수 없어요. 앱을 껐다 켜면 프로필 표를 잊어버리는 문제 '
+    '때문이에요(다음 업데이트에서 고칩니다). 얼굴 그림은 그대로지만 「춥채팅 모바일」 표시가 '
+    '새로 안 적히고, 다른 사람이 받는 지난 대화에서 내 말이 「(확인 안 됨)」으로 보일 수 있어요. '
+    '급하면 관리자에게 관리 화면의 「프로필 표 되돌리기」를 부탁한 뒤 다시 접속하세요'
+    '(앱을 껐다 켜면 다시 막힙니다).';
 
 class AppState extends ChangeNotifier {
   AppState() {
@@ -225,6 +226,9 @@ class AppState extends ChangeNotifier {
 
   /// 내 프로필을 고칠 수 있는 표. 없으면 서버가 안 고쳐준다
   String _profileToken = '';
+
+  /// 서버가 이 폰의 프로필 고치기를 거절했나(표가 없음, 403). 설정 화면이 풀이를 보인다(A-016 6번)
+  bool profileLocked = false;
 
   /// 들어갈 때 넣은 채널 열쇠(메모리에만). 다시 붙을 때 열쇠 채널에 다시 들어가고,
   /// 놓친 대화 자리(relay.roomId)를 고르는 데 쓴다(R-02, 12-15)
@@ -780,9 +784,12 @@ class AppState extends ChangeNotifier {
   /// 보내게 되는데, 그러면 그 사람이 PC에서 정해둔 얼굴이 서버에서 지워진다.
   Future<void> publishClient() async {
     if (!_me.known || myId.isEmpty) return;
-    final token = await _profiles?.publish(myId,
+    final profiles = _profiles;
+    final token = await profiles?.publish(myId,
         client: _me, token: _profileToken);
     if (token != null && token.isNotEmpty) _profileToken = token;
+    // 표가 없다고 거절됐다 - 말없이 두면 「춥채팅 모바일」 표시가 왜 안 바뀌나 모른다(A-016 6번)
+    profileLocked = profiles?.lastStatus == 403;
     clients[myId] = _me;
     notifyListeners();
   }
@@ -829,6 +836,7 @@ class AppState extends ChangeNotifier {
     }
     _add(channel, ChatLine.system(
         text: '── 내가 없는 동안 오간 이야기 ${missed.length}줄 ──', at: DateTime.now()));
+    var unvouched = 0;
     for (final line in missed) {
       final ts = ((line['ts'] as num?) ?? 0).toDouble();
       if (!logs.isVouched(line)) {
@@ -837,6 +845,7 @@ class AppState extends ChangeNotifier {
         _add(channel, ChatLine.system(
             text: '(확인 안 됨) ${line['sender']}: ${line['text']}',
             at: DateTime.fromMillisecondsSinceEpoch((ts * 1000).round())));
+        unvouched++;
         continue;
       }
       _add(channel, ChatLine.message(
@@ -846,6 +855,10 @@ class AppState extends ChangeNotifier {
         isMention: false,
         at: DateTime.fromMillisecondsSinceEpoch((ts * 1000).round()),
       ));
+    }
+    if (unvouched > 0) {
+      // 처음 보는 표시라 고장으로 보지 않게 한 번 풀어 준다(A-016 헷갈림 막기)
+      _add(channel, ChatLine.system(text: unvouchedNoteText, at: DateTime.now()));
     }
     _add(channel, ChatLine.system(text: '── 여기까지 ──', at: DateTime.now()));
     notifyListeners();

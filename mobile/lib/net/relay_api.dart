@@ -53,6 +53,10 @@ class ProfileApi {
   /// 이미 물어본 사람 - 다시 안 묻는다(PC가 CTCP를 아껴 묻는 것과 같은 이유).
   final Set<String> _asked = {};
 
+  /// 마지막으로 올렸을 때 서버의 답 번호(0 = 답을 못 받음). 403 이면 이 폰에 표가 없어
+  /// 서버가 고치기를 거절한 것이다(A-016 6번 - 화면이 그 뜻을 풀어 준다)
+  int lastStatus = 0;
+
   /// 내 프로필을 올린다. 처음이면 서버가 주는 표를 돌려준다(다음에 고칠 때 쓴다).
   ///
   /// 표가 없으면 서버가 안 고쳐준다 - 그래야 **남이 내 얼굴을 못 바꾼다.** 계정이 없는
@@ -80,8 +84,10 @@ class ProfileApi {
             }),
           )
           .timeout(_timeout);
+      lastStatus = response.statusCode;
       return _json(response)?['token'] as String?;
     } on Object {
+      lastStatus = 0;
       return null;
     }
   }

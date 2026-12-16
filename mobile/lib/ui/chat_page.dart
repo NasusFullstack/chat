@@ -751,6 +751,13 @@ class _AttachmentState extends State<_Attachment> {
 }
 
 
+/// 이모티콘 그림을 못 받았을 때 그 자리를 누르면 뜨는 설명 - 왜 + 어떻게(A-016).
+/// 폰은 암호화 안 된 주소(http://)를 열지 않는다(A-015 8번) - 고장으로 보이지 않게 알린다
+String emojiLoadFailedText(String url) => url.toLowerCase().startsWith('http://')
+    ? '암호화 안 된 주소(http://)의 그림은 열지 않아요. 보낸 사람에게 https:// 주소로 다시 '
+        '보내 달라고 해 주세요.'
+    : '그림을 불러오지 못했어요. 원래 사이트에서 지워졌거나 막혔을 수 있어요.';
+
 /// 글 사이에 들어가는 이모티콘 한 개.
 ///
 /// **바깥 주소는 눌러야 받는다**(A-015 3번). 저절로 받으면 그 주소 주인에게 내 IP 가
@@ -803,8 +810,13 @@ class _EmojiInlineState extends State<EmojiInline> {
         constraints: const BoxConstraints(
             maxWidth: EmojiInline.side, maxHeight: EmojiInline.side),
         // 못 받아왔을 때 줄이 통째로 안 그려지면 안 된다
+        // 못 받았으면 왜·어떻게를 누르면(길게 누르면) 보인다(A-016, 평문 http 막기 A-015 8번)
         child: Image.network(widget.url, fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
+            errorBuilder: (_, _, _) => Tooltip(
+                  message: emojiLoadFailedText(widget.url),
+                  triggerMode: TooltipTriggerMode.tap,
+                  child: const Icon(Icons.broken_image_outlined),
+                )),
       ),
     );
   }

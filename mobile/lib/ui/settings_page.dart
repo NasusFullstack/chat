@@ -74,7 +74,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     : '기억한 이름: ${_last.nick}'),
               ),
             const _Note('들어갔던 채널도 이름마다 따로 기억해서 다시 들어갑니다. '
-                '같은 폰을 두 이름으로 쓰면 각각 따로 기억합니다.'),
+                '같은 폰을 두 이름으로 쓰면 각각 따로 기억합니다. 로그인 화면에서 '
+                '「이름 기억하기」를 끄면 그 이름과 방 목록을 지웁니다.'),
+            // 서버가 이 폰의 프로필 고치기를 거절했으면 왜·어떻게를 보인다(A-016 6번)
+            if (widget.state.profileLocked) ...[
+              const _Heading('내 프로필'),
+              const _Note(profileLockedNoteText),
+            ],
             if (_kind == ChatKind.server)
               const _Note('서버 채팅에서는 지난 대화를 **서버가 들고 있습니다**(하루치). '
                   '방에 들어가면 같이 따라옵니다.')
