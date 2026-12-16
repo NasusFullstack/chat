@@ -228,6 +228,14 @@ class _NoNetwork extends HttpOverrides {
       throw StateError('shots_test: 네트워크 사용 금지');
 }
 
+/// 화면에 찍히는 버전은 pubspec.yaml 에서 읽는다(배포마다 고칠 필요 없게).
+final (String, String) _pubspecVersion = () {
+  final m = RegExp(r'^version:\s*([0-9.]+)\+(\d+)', multiLine: true)
+      .firstMatch(File('pubspec.yaml').readAsStringSync());
+  if (m == null) throw StateError('pubspec.yaml 에서 version 을 못 읽음');
+  return (m.group(1)!, m.group(2)!);
+}();
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -242,8 +250,8 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: '춥채팅',
       packageName: 'example.chupchat',
-      version: '2.7.4',
-      buildNumber: '13',
+      version: _pubspecVersion.$1,
+      buildNumber: _pubspecVersion.$2,
       buildSignature: '',
     );
   });
