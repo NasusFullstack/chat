@@ -113,10 +113,14 @@ jobs:
       # **서명 지문까지 맞춰 본다**(A-015 7번, A29). 위 검사는 이름(CN)만 봐서, 같은 이름으로
       # 새로 만든 다른 키도 통과한다. 저장소 변수 ANDROID_CERT_SHA256 에 지금 키의 SHA-256
       # 지문을 적어 두면 그것과 다를 때 멈춘다. 지문은 공개 값이라 비밀값이 아니라 변수에 둔다.
-      # **변수가 아직 없으면 경고만 하고 넘어간다** - 등록 전에 릴리스가 막히지 않게
+      # **변수가 없으면**: 태그 없이 「만들기」만 돌리는 시험 실행(Run workflow)은 경고만 하고
+      # 넘어가고(그 실행에서 지문을 읽어 등록한다), 정식 게시(태그 push)는 멈춘다(A-016 2번) -
+      # 등록한 변수가 지워졌을 때 다른 키로 만든 APK 가 친구들에게 나가지 않게
       - name: 서명 지문 대조
         env:
           WANT: ${{ vars.ANDROID_CERT_SHA256 }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -eu
           APK=mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -127,7 +131,12 @@ jobs:
           echo "APK 서명 지문(SHA-256): ${GOT:-(읽지 못함)}"
           WANT=$(printf '%s' "$WANT" | tr -d ' :' | tr 'A-F' 'a-f')
           if [ -z "$WANT" ]; then
-            # 변수를 등록하기 전에는 무엇이 와도 릴리스를 막지 않는다(A-015 7번)
+            if [ "$EVENT" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+              # 정식 게시는 대조 없이 내보내지 않는다(A-016 2번)
+              echo "::error::저장소 변수 ANDROID_CERT_SHA256 이 없어 정식 게시를 멈춥니다. 대조 없이 내보내면 다른 키로 만든 APK 가 친구들 폰에 갈 수 있어요. Actions → Run workflow(태그 없이)로 만들기만 돌려 위 지문을 확인하고, Settings → Secrets and variables → Actions → Variables 에 등록한 뒤 이 태그 실행을 다시 돌려 주세요."
+              exit 1
+            fi
+            # 태그 없는 시험 실행: 등록하기 전이라도 만들기는 막지 않는다(A-015 7번)
             if [ "${#GOT}" -ne 64 ]; then
               echo "::warning::APK 서명 지문을 읽지 못했습니다. 변수 ANDROID_CERT_SHA256 도 없어 대조 없이 넘어갑니다."
             else

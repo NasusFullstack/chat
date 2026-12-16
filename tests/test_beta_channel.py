@@ -105,6 +105,15 @@ else:
     print("[건너뜀] PyYAML 이 없어 release.yml 구조 검사(권한·게시 조건)를 건너뜀 - pip install pyyaml")
 check("APK 서명 지문을 저장소 변수와 맞춰 본다(A-015 7번)",
       "vars.ANDROID_CERT_SHA256" in stable and "::warning::" in stable)
+# 변수가 없을 때: 정식 게시(태그 push)는 멈추고, 태그 없는 시험 실행은 경고만(A-016 2번)
+_fp = stable.split("- name: 서명 지문 대조", 1)[-1].split("- uses:", 1)[0]
+check("지문 변수가 없으면 정식 게시(태그 push)는 실패한다(A-016 2번)",
+      "github.event_name" in _fp and "github.ref_type" in _fp
+      and '[ "$EVENT" = "push" ] && [ "$REF_TYPE" = "tag" ]' in _fp
+      and _fp.index('"$REF_TYPE" = "tag"') < _fp.index("exit 1")
+      and "::error::저장소 변수 ANDROID_CERT_SHA256 이 없어 정식 게시를 멈춥니다" in _fp, _fp[:200])
+check("지문 변수가 없는 시험 실행은 경고만 하고 계속한다",
+      "exit 0" in _fp and "::warning::저장소 변수 ANDROID_CERT_SHA256 이 없어" in _fp)
 
 # ---------- 4) 앱이 스스로 아는가 ----------
 import version  # noqa: E402
