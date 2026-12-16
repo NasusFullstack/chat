@@ -604,8 +604,12 @@ class MainWindow(QMainWindow):
         channel = channel.strip()
         if not ok or not channel:
             return
+        # 암호화 안 된 접속이면 넣어도 보내지 않는다(A-016 8번) - 묻는 자리에서 미리 알린다
+        key_label = ("채널 비밀번호 (없으면 비워둠):"
+                     if getattr(self.session, "transport_encrypted", True)
+                     else "채널 비밀번호 (없으면 비워둠 · 지금은 암호화 안 된 접속이라 보내지 않아요):")
         key, ok2 = gui_client.themed_get_text(
-            self.chat_page, "채널 추가", "채널 비밀번호 (없으면 비워둠):", QLineEdit.EchoMode.Password
+            self.chat_page, "채널 추가", key_label, QLineEdit.EchoMode.Password
         )
         key = key if ok2 else ""
         self.session.join_channel(channel, key)

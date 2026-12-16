@@ -88,14 +88,19 @@ def find_cheat(text: str) -> CheatSpec | None:
     return _CHEATS_BY_PHRASE.get(text.strip().lower())
 
 
-# CTCP VERSION으로 "무슨 프로그램 쓰냐"고 물어왔을 때 돌려줄 이름.
-# 저장소 주소까지 붙이는 건 IRC의 오랜 관례다(상대가 처음 보는 클라이언트여도 찾아볼 수 있게)
 # 암호화 없는 접속에서 채널 비밀번호(열쇠)를 보내려 할 때(A-016 8번, C-E04 나머지).
 # 왜 막혔는지와 어떻게 하면 되는지를 같이 쓴다. 「…」 안은 PC 화면의 단추·칸 이름 그대로
 PLAIN_KEY_BLOCKED_TEXT = (
     "채널 비밀번호는 같은 와이파이에서 엿볼 수 없게 암호화(SSL) 접속으로만 보냅니다. "
     "「← 로그인 화면으로」로 돌아가 「SSL 암호화 사용」을 켜고 다시 접속해 주세요.")
+# 채팅 화면(「채널 추가」)에서 막혔을 때. 「← 로그인 화면으로」는 채널 화면에만 있고, 채널을
+# 모두 나가야 채널 화면이 나온다 - 그 길까지 적는다(gui/event_router 가 골라 쓴다)
+PLAIN_KEY_BLOCKED_CHAT_TEXT = (
+    "채널 비밀번호는 같은 와이파이에서 엿볼 수 없게 암호화(SSL) 접속으로만 보냅니다. "
+    "채널을 모두 나간 뒤 「← 로그인 화면으로」로 돌아가 「SSL 암호화 사용」을 켜고 다시 접속해 주세요.")
 
+# CTCP VERSION으로 "무슨 프로그램 쓰냐"고 물어왔을 때 돌려줄 이름.
+# 저장소 주소까지 붙이는 건 IRC의 오랜 관례다(상대가 처음 보는 클라이언트여도 찾아볼 수 있게)
 OUR_CLIENT_NAME = "ChupChat"
 OUR_CLIENT_URL = "https://github.com/NasusFullstack/chat"
 

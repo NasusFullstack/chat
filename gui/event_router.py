@@ -16,6 +16,7 @@ import json
 import avatar_store
 import error_log
 import irc_protocol
+from chat_core import constants as domain_constants
 from chat_core import events as domain_events
 
 
@@ -113,7 +114,11 @@ def _channel_join_failed(view, event):
     if view.current_page() is view.channel_page:
         view.channel_page.show_status(event.text)
     else:
-        view.warn("채널 입장 실패", event.text)
+        text = event.text
+        if text == domain_constants.PLAIN_KEY_BLOCKED_TEXT:
+            # 채팅 화면에는 「← 로그인 화면으로」가 없다 - 거기까지 가는 길을 더한 글로(A-016)
+            text = domain_constants.PLAIN_KEY_BLOCKED_CHAT_TEXT
+        view.warn("채널 입장 실패", text)
 
 
 def diag_line(line) -> str:

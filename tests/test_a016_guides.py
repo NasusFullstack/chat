@@ -232,6 +232,27 @@ w._emoji_backup_done(0, 1)
 check("하나도 못 옮겼으면 왜·어떻게를 알린다(예전엔 조용했다)",
       notes and "원래 사이트에서 그림을 찾지 못했어요" in notes[0] and "다시 눌러" in notes[0], notes)
 
+# 채팅 화면 「채널 추가」: 암호화 없는 접속이면 비밀번호를 묻는 자리에서 미리 알리고, 막히면
+# 채팅 화면에는 없는 「← 로그인 화면으로」까지 가는 길을 더한 글로 경고한다
+plain_sent = []
+w.session = build_session("irc", "irc.example", 6667, transport=plain_sent.append,
+                          on_event=w._on_domain_event)
+w.session.my_id = "me"
+w.session.transport_encrypted = False
+asked_labels = []
+answers = iter([("#비밀", True), ("1234", True)])
+g.themed_get_text = lambda parent, title, label, *a: (asked_labels.append(label), next(answers))[1]
+warned = []
+w.warn = lambda title, text: warned.append((title, text))
+w.stack.setCurrentWidget(w.chat_page)
+w._handle_add_channel()
+check("암호화 없는 접속이면 비밀번호를 묻는 자리에서 「보내지 않아요」를 미리 알린다",
+      len(asked_labels) == 2 and "보내지 않아요" in asked_labels[1], asked_labels)
+check("채팅 화면에서 막히면 채널 화면으로 가는 길까지 알린다",
+      warned == [("채널 입장 실패", constants.PLAIN_KEY_BLOCKED_CHAT_TEXT)]
+      and "채널을 모두 나간 뒤" in constants.PLAIN_KEY_BLOCKED_CHAT_TEXT
+      and plain_sent == [], (warned, plain_sent))
+
 print("\n=== 검증 결과 (A-016 헷갈림 막기) ===")
 all_ok = True
 for name, passed, *detail in checks:
