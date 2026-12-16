@@ -60,6 +60,19 @@ _SPLASH_MIN_MS = 900
 # 업데이트 직후 재실행된 경우엔 이미 오래 기다린 뒤라 로고를 짧게만 보여주고 넘어감
 _SPLASH_POST_UPDATE_MS = 400
 
+# 로그아웃 때 로그인 칸의 비밀번호를 비운 것을 알리는 말(A-015 5번 → A-016 헷갈림 막기)
+# 아이콘을 고쳤는데 서버가 그 자리를 다른 표로 지키고 있을 때(프로필 1.2.0 → A-016 헷갈림 막기).
+# 관리자는 관리 화면 「프로필 표 되돌리기」에서 그 자리를 풀어 줄 수 있다
+PROFILE_LOCKED_TEXT = ("아이콘을 서버에 보관하지 못했어요. 이 이름의 프로필이 다른 기기(또는 예전 설치)에 "
+                       "묶여 있어서예요. 지금 방 사람들에겐 보이지만 나중에 온 사람에겐 옛 아이콘이 보일 수 "
+                       "있으니, 관리자에게 「프로필 표 풀어 주기」를 부탁해 주세요.")
+# 놓친 대화 가운데 「(확인 안 됨)」 줄이 있을 때 한 번 붙이는 설명(R-02 → A-016 헷갈림 막기)
+UNVOUCHED_NOTE_TEXT = ("「(확인 안 됨)」은 말한 사람 본인도, 다른 사람도 확인해 주지 않은 줄이에요. "
+                       "누가 꾸며 넣었을 수도 있어 따로 보여 드려요. 중요한 내용이면 말한 사람에게 "
+                       "확인해 보세요.")
+LOGOUT_PASSWORD_CLEARED_TEXT = ("같은 PC를 쓰는 다른 사람이 그대로 들어가지 않게 비밀번호 칸을 비웠어요. "
+                                "다시 들어가려면 비밀번호를 넣어 주세요.")
+
 # 로그인 폼(카드 582px) + 커스텀 타이틀바(36px) + 위아래 여백이 스크롤 없이 다 들어가는 크기.
 # 이 화면들은 크기를 고정해서 내용이 잘리거나 휠을 굴려야 하는 일이 없게 함
 _FORM_FIXED_SIZE = (560, 700)
@@ -322,6 +335,7 @@ class MainWindow(QMainWindow):
         if not self.chat_page.has_channel(channel):
             return
         self.chat_page.append_system(channel, f"── 내가 없는 동안 오간 이야기 {len(lines)}줄 ──")
+        unvouched = 0
         for line in lines:
             sender = str(line.get("sender", "?"))
             text = str(line.get("text", ""))
@@ -329,10 +343,14 @@ class MainWindow(QMainWindow):
                 # 한 곳에서만 올라왔고 말한 본인이 확인하지도 않은 줄 - 누가 꾸며 넣었을 수
                 # 있으므로 그 사람이 한 말처럼 그리지 않는다(R-02)
                 self.chat_page.append_system(channel, f"(확인 안 됨) {sender}: {text}")
+                unvouched += 1
                 continue
             self.chat_page.append_message(
                 channel, sender, text,
                 sender == self.my_id, float(line.get("ts", 0)), preview=False)
+        if unvouched:
+            # 처음 보는 표시라 고장으로 보지 않게 한 번 풀어 준다(A-016 헷갈림 막기)
+            self.chat_page.append_system(channel, UNVOUCHED_NOTE_TEXT)
         self.chat_page.append_system(channel, "── 여기까지 ──")
 
     def back_up_emojis(self):
@@ -385,7 +403,25 @@ class MainWindow(QMainWindow):
         # 로그인 때 내 컴퓨터에 아이콘이 없으면 아이콘 칸을 **안 보낸다**(C-C24, 12-16). 빈 값을
         # 보내면 다른 기기에서 정해 둔 서버의 얼굴이 지워진다. 고치기 창에서 지운 것은 그대로 보낸다
         avatar = (self._my_avatar_b64 or "") if editing else (self._my_avatar_b64 or None)
-        self.profile_sync.publish(self.my_id, avatar, client=client_badges.my_client_info())
+        self.profile_sync.publish(self.my_id, avatar, client=client_badges.my_client_info(),
+                                  on_refused=self._profile_refused if editing else None)
+
+    def _profile_refused(self, status: int, server_text: str):
+        """아이콘을 고쳤는데 서버가 보관을 거절했다 - 왜·어떻게를 채팅에 한 줄로(A-016).
+
+        프로필 1.2.0 부터 표는 서버만 만들고, 표를 잃은 자리는 90일 동안 다시 못 잡는다.
+        그러면 "아이콘을 바꿨는데 남에게 안 바뀐다"가 되는데, 말없이 두면 고장으로 보인다.
+        """
+        channel = self.chat_page.active_channel()
+        if not channel:
+            return
+        if status == 403:
+            text = PROFILE_LOCKED_TEXT
+        elif status == 0:
+            text = "아이콘을 서버에 보관하지 못했어요(서버에 닿지 않음). 잠시 뒤 다시 바꿔 보세요."
+        else:
+            text = f"아이콘을 서버에 보관하지 못했어요: {server_text or f'서버 오류 {status}'}"
+        self.chat_page.append_system(channel, text)
 
     def _on_server_client(self, nick: str, client: dict):
         """중계 서버가 "그 사람은 이 프로그램"이라고 알려줬다.
@@ -1098,9 +1134,12 @@ class MainWindow(QMainWindow):
         # 화면에 남은 비밀번호로 그대로 들어갈 수 있었다. 같은 서버로 다시 들어갈 때는
         # 비밀번호를 다시 친다. "비밀번호 기억"으로 저장한 값은 그대로다(다음 실행 때 채움)
         self._pending_password = ""
+        had_password = bool(self.login_page.pw_input.text())
         self.login_page.pw_input.clear()
         self.channel_page.key_input.clear()
-        self.login_page.show_status("")
+        # 비밀번호가 사라진 것을 고장으로 보지 않게 왜·어떻게를 알린다(A-016, A-015 5번)
+        self.login_page.show_status(LOGOUT_PASSWORD_CLEARED_TEXT if had_password else "",
+                                    error=False)
         self.stack.setCurrentWidget(self.login_page)
     # ---------------- 도메인 이벤트 -> 화면 ----------------
 

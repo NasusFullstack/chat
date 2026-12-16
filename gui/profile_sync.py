@@ -123,11 +123,14 @@ class ProfileSync(QObject):
         self._timer.timeout.connect(self._ask_now)
 
     # ------------------------------------------------------------ 올리기
-    def publish(self, nick: str, avatar_b64=None, client=None):
+    def publish(self, nick: str, avatar_b64=None, client=None, on_refused=None):
         """내 프로필을 올린다. 처음이면 서버가 주는 표를 받아 적어둔다.
 
         **안 넘긴 칸은 보내지 않는다.** 서버는 안 온 칸을 그대로 두므로, 아이콘만
         바꿀 때 프로그램 정보가 지워지거나 그 반대가 되는 일이 없다.
+
+        [on_refused] 를 주면 서버가 거절했을 때 (HTTP 상태, 서버 문구)로 부른다. 사람이 아이콘을
+        고친 때만 준다 - 로그인 때마다 알리면 시끄럽다(A-016 헷갈림 막기, 프로필 1.2.0)
         """
         if not nick:
             return
@@ -153,6 +156,14 @@ class ProfileSync(QObject):
                 token = answer.get("token") if isinstance(answer, dict) else None
                 if isinstance(token, str):
                     save_token(who, token)
+            elif on_refused is not None:
+                status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
+                try:
+                    answer = json.loads(bytes(reply.readAll()).decode("utf-8"))
+                except (ValueError, RecursionError, UnicodeDecodeError):
+                    answer = {}
+                text = answer.get("error") if isinstance(answer, dict) else ""
+                on_refused(int(status or 0), text if isinstance(text, str) else "")
             reply.deleteLater()
 
         reply.finished.connect(done)
