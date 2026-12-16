@@ -48,6 +48,12 @@ QFrame#card {
     border-radius: 10px;
     padding: 18px;
 }
+/* 카드 안의 글자·체크박스는 카드 색을 비쳐 보인다. 맨 위 QWidget 규칙이 모든 위젯에
+   바탕색(__BG__)을 칠해서, 카드 위의 제목·버전·체크박스·안내 줄마다 더 어두운 띠가
+   생겼었다(사용자 12-16 「고쳐줘」). 입력칸·버튼은 자기 색이 따로 있으므로 건드리지 않는다 */
+QFrame#card QLabel, QFrame#card QCheckBox, QFrame#card QRadioButton {
+    background-color: transparent;
+}
 QScrollArea {
     background-color: __BG_SUNKEN__;
     border: 1px solid __LINE__;
