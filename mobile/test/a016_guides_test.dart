@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chupchat/app_state.dart';
 import 'package:chupchat/core/events.dart';
 import 'package:chupchat/core/irc_protocol.dart';
+import 'package:chupchat/core/server_session.dart';
 import 'package:chupchat/login_store.dart';
 import 'package:chupchat/net/relay_api.dart';
 import 'package:chupchat/ui/chat_page.dart';
@@ -233,6 +234,14 @@ void main() {
       await state.fetchMissed('#pdlab');
       final texts = state.lines['#pdlab']!.map((l) => l.text).toList();
       expect(texts.contains(unvouchedNoteText), isFalse);
+    });
+
+    test('서버 채팅 거절은 들어간 방이 없어도 상태줄에 보인다', () {
+      final state = loggedIn();
+      final session = ServerSession(send: (_) {}, emit: state.handleEvent, userId: '몽키');
+      session.handleIncoming({'type': 'error', 'text': '방은 20개까지 만들 수 있어요.'});
+      expect(state.chatStatus, contains('방은 20개까지'),
+          reason: '예전엔 들어간 방이 없으면 말없이 버렸다');
     });
 
     test('이모티콘을 못 받았을 때 설명 - http 는 왜 안 여는지까지', () {

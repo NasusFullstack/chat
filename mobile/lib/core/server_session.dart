@@ -338,9 +338,10 @@ class ServerSession implements ChatPort {
   }
 
   static void _onError(ServerSession s, Map msg) {
-    final where = s.activeChannel;
-    if (where.isEmpty) return;
-    s.emit(SystemNotice(where, _text(msg, 'text', '오류')));
+    // 들어간 방이 없을 때 온 거절(첫 방 만들기 한도·채널 비밀번호 잠금 등)도 버리지 않는다.
+    // 예전엔 여기서 말없이 버려 눌러도 아무 일이 없는 것처럼 보였다 - 빈 채널로 보내면
+    // 화면이 위 상태줄에 보인다(A-016 헷갈림 막기)
+    s.emit(SystemNotice(s.activeChannel, _text(msg, 'text', '오류')));
   }
 
   /// 내 이름이 불렸는가. 표시 이름으로 불릴 수도 있다
