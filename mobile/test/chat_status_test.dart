@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chupchat/app_state.dart';
 import 'package:chupchat/core/events.dart';
 import 'package:chupchat/ui/chat_page.dart';
+import 'package:chupchat/ui/room_picker.dart' show channelNameField;
 
 const Size narrow = Size(393, 851);
 
@@ -32,7 +33,7 @@ void main() {
     expect(button, findsOneWidget, reason: '서랍을 안 열어도 보여야 한다');
     await tester.tap(button);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'pdlab');
+    await tester.enterText(find.byKey(channelNameField), 'pdlab');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '들어가기'));
     await tester.pumpAndSettle();

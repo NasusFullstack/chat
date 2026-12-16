@@ -71,6 +71,18 @@ void main() {
     }
   });
 
+  test('방 이름 칸 검사(쉼표·띄어쓰기)가 PC와 같다 (A-016 11번)', () {
+    final list = cases['channel_name_problem'] as List;
+    expect(list, isNotEmpty);
+    for (final raw in list) {
+      final c = raw as Map<String, dynamic>;
+      expect(channelNameProblem(c['name'] as String), c['out'],
+          reason: '입력: "${c['name']}"');
+    }
+    expect(channelNameProblem('#a,#b'), multiChannelText);
+    expect(channelNameProblem('#방 열쇠'), spaceInChannelText);
+  });
+
   test('숨김 프레임 판별이 PC와 같다', () {
     // 잘려서 해석에 실패해도 채팅으로 새면 안 된다 - PC에서 잘린 base64가 채팅에
     // 그대로 쏟아진 사고가 있었다

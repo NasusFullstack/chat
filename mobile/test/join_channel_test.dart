@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chupchat/app_state.dart';
 import 'package:chupchat/core/events.dart';
 import 'package:chupchat/ui/chat_page.dart';
+import 'package:chupchat/ui/room_picker.dart' show channelNameField;
 
 const Size narrow = Size(393, 851);
 const Size wide = Size(750, 832);
@@ -57,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('채널 들어가기'), findsWidgets, reason: '물어보는 창이 떠야 한다');
-    await tester.enterText(find.byType(TextField).last, 'pdlab');
+    await tester.enterText(find.byKey(channelNameField), 'pdlab');
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, '들어가기'));
@@ -76,7 +77,7 @@ void main() {
     // 두 칸이면 서랍을 열 필요 없이 바로 보인다
     await tester.tap(find.byTooltip('채널 들어가기'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '일반');
+    await tester.enterText(find.byKey(channelNameField), '일반');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '들어가기'));
     await tester.pumpAndSettle();
@@ -92,7 +93,7 @@ void main() {
     await pumpAt(tester, wide, ChatPage(state: state));
     await tester.tap(find.byTooltip('채널 들어가기'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'pdlab');
+    await tester.enterText(find.byKey(channelNameField), 'pdlab');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 

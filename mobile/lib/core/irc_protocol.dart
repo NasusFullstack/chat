@@ -218,6 +218,25 @@ String normalizeChannel(String name) {
   return trimmed;
 }
 
+/// 방 이름 칸에 넣으면 안 되는 꼴(A-016 11번, C-E32). PC `irc_protocol.py` 와 글자까지 같다
+const String multiChannelText =
+    '한 번에 방 하나만 들어갈 수 있어요. 여러 방은 쉼표(,) 없이 하나씩 들어가 주세요.';
+const String spaceInChannelText =
+    '방 이름에는 띄어쓰기를 쓸 수 없어요. 채널 비밀번호는 「채널 비밀번호」 칸에 따로 넣어 주세요.';
+
+/// 방 이름 칸 값이 IRC 방 **하나**의 이름이 아니면 사람에게 보여 줄 이유, 괜찮으면 빈 값.
+///
+/// - 쉼표: IRC 는 `JOIN #a,#b` 를 방 여러 개로 받는다. 그러면 열쇠·이름 검사가 첫 방에만
+///   되고 나머지는 검사 없이 들어간다
+/// - 띄어쓰기: `JOIN #a 열쇠` 처럼 뒤 칸이 열쇠로 읽혀, 암호화 없는 연결에서 열쇠를 막는
+///   검사(A-016 8번)를 건너뛴다
+String channelNameProblem(String name) {
+  final trimmed = name.trim();
+  if (trimmed.contains(',')) return multiChannelText;
+  if (trimmed.contains(' ')) return spaceInChannelText;
+  return '';
+}
+
 /// 상대가 "무슨 프로그램 쓰세요?"라고 물어본 것인가(CTCP VERSION).
 ///
 /// 답을 해야 PC 앱의 참여자 목록에 **춥채팅 배지 + 폰 표시**가 같이 뜬다.

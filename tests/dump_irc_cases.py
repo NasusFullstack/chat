@@ -82,6 +82,7 @@ def dump() -> dict:
         "parse": [],
         "split": [],
         "normalize_channel": [],
+        "channel_name_problem": [],
         "is_ctcp_frame": [],
         "is_version_request": [],
         "names_reply": [],
@@ -128,6 +129,11 @@ def dump() -> dict:
     for name in CHANNEL_NAMES:
         cases["normalize_channel"].append(
             {"name": name, "out": irc_protocol.normalize_channel(name)})
+
+    # 방 이름 칸 검사(A-016 11번) - 쉼표·띄어쓰기, 앞뒤 빈칸은 괜찮다
+    for name in list(CHANNEL_NAMES) + ["#a,#b", "a, b", ",", "#방 열쇠", " #친구들 ", "#a\tb"]:
+        cases["channel_name_problem"].append(
+            {"name": name, "out": irc_protocol.channel_name_problem(name)})
 
     for text in FRAME_TEXTS:
         cases["is_ctcp_frame"].append(

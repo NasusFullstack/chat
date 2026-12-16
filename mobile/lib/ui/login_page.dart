@@ -20,6 +20,12 @@ import '../net/irc_client.dart';
 import '../net/trusted_certs.dart' as certs;
 import 'splash_page.dart' show developer;
 
+/// 「암호화해서 연결」 아래 설명 - 끄면 비밀번호·채널 비밀번호를 안 보낸다(A-015 1번·A-016 8번)
+const String secureSwitchHelp = '보통 6697 포트 · 끄면 비밀번호와 채널 비밀번호는 보내지 않아요';
+
+/// 「이름 기억하기」 아래 설명 - 끄면 이 폰에 남긴 이름과 방 목록을 지운다(A-016 10번)
+const String rememberHelp = '끄면 들어갈 때 이 폰에 남긴 이름과 들어갔던 방 목록을 지워요';
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.state, required this.onDone});
 
@@ -358,7 +364,8 @@ class _LoginPageState extends State<LoginPage>
                           value: _secure,
                           onChanged: (v) => setState(() => _secure = v),
                           title: const Text('암호화해서 연결'),
-                          subtitle: const Text('보통 6697 포트에서 씁니다'),
+                          // 끄면 무엇이 안 되는지를 미리 알린다(A-015 1번·A-016 8번)
+                          subtitle: const Text(secureSwitchHelp),
                         ),
                       // 폰에서 글자 치는 것은 번거롭다. 기본은 기억하는 쪽이고,
                       // 끄면 적어둔 이름을 지운다

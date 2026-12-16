@@ -12,13 +12,25 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../core/events.dart';
+import '../core/irc_protocol.dart' show channelNameProblem;
+
+/// 「채널 들어가기」 창의 방 이름 칸(시험이 이 칸을 찾는다)
+const Key channelNameField = ValueKey('channelName');
+
+/// 「채널 들어가기」 창의 채널 비밀번호 칸
+const Key channelKeyField = ValueKey('channelKey');
+
+/// 방 이름 칸 아래 설명 - 한 번에 하나만 넣는다는 것을 미리 알린다(A-016 11번)
+const String channelNameHelp = '# 은 안 붙여도 됩니다 · 한 번에 방 하나만';
+
+/// 채널 비밀번호 칸 아래 설명(A-016 8번). 암호화가 꺼진 연결이면 칸을 잠그고 왜·어떻게를 보인다
+const String channelKeyHelp = '비밀번호가 걸린 방일 때만 넣어요';
 
 /// 방을 고르게 하고 고른 이름을 돌려준다. 그만두면 null.
 Future<({String name, String key})?> pickRoom(
     BuildContext context, AppState state) async {
   if (!state.canListRooms) {
-    final typed = await _askName(context);
-    return typed == null ? null : (name: typed, key: '');
+    return _askName(context, state);
   }
   state.refreshRoomList();
   if (!context.mounted) return null;
@@ -30,33 +42,70 @@ Future<({String name, String key})?> pickRoom(
   );
 }
 
-/// 이름을 글자로 받는다(목록을 못 주는 쪽).
-Future<String?> _askName(BuildContext context) async {
-  final controller = TextEditingController();
-  final name = await showDialog<String>(
+/// 이름을 글자로 받는다(목록을 못 주는 쪽). 채널 비밀번호 칸도 같이 둔다.
+///
+/// 예전에는 이름 칸 하나뿐이라 비밀번호 방은 「#방 비밀번호」처럼 띄어 써야 들어갔다.
+/// 그러면 앱이 열쇠를 몰라 암호화 검사(A-016 8번)도 못 한다 - 칸을 따로 두고, 이름 칸에
+/// 쉼표·띄어쓰기를 넣으면 **치는 그 자리에서** 왜·어떻게를 보이고 「들어가기」를 잠근다(11번).
+Future<({String name, String key})?> _askName(
+    BuildContext context, AppState state) async {
+  final name = TextEditingController();
+  final key = TextEditingController();
+  final keysAllowed = state.keysAllowed;
+  final picked = await showDialog<({String name, String key})>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('채널 들어가기'),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: const InputDecoration(
-          hintText: '일반',
-          helperText: '# 은 안 붙여도 됩니다',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setInner) {
+      final problem = channelNameProblem(name.text);
+      void submit() {
+        if (channelNameProblem(name.text).isNotEmpty) return;
+        Navigator.pop(ctx, (name: name.text, key: keysAllowed ? key.text : ''));
+      }
+
+      return AlertDialog(
+        title: const Text('채널 들어가기'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: channelNameField,
+              controller: name,
+              autofocus: true,
+              onChanged: (_) => setInner(() {}),
+              decoration: InputDecoration(
+                hintText: '일반',
+                helperText: channelNameHelp,
+                errorText: problem.isEmpty ? null : problem,
+                errorMaxLines: 3,
+              ),
+              onSubmitted: (_) => submit(),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: channelKeyField,
+              controller: key,
+              obscureText: true,
+              enabled: keysAllowed,
+              decoration: InputDecoration(
+                labelText: '채널 비밀번호 (있을 때만)',
+                helperText: keysAllowed ? channelKeyHelp : plainKeyBlockedText,
+                helperMaxLines: 5,
+              ),
+              onSubmitted: (_) => submit(),
+            ),
+          ],
         ),
-        onSubmitted: (v) => Navigator.pop(ctx, v),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, controller.text),
-          child: const Text('들어가기'),
-        ),
-      ],
-    ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(
+            onPressed: problem.isEmpty ? submit : null,
+            child: const Text('들어가기'),
+          ),
+        ],
+      );
+    }),
   );
-  final trimmed = name?.trim() ?? '';
-  return trimmed.isEmpty ? null : trimmed;
+  final trimmed = picked?.name.trim() ?? '';
+  return trimmed.isEmpty ? null : (name: trimmed, key: picked!.key);
 }
 
 class _RoomSheet extends StatefulWidget {

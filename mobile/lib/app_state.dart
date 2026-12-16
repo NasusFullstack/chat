@@ -15,7 +15,7 @@ import 'core/availability.dart' as availability;
 import 'core/chat_port.dart';
 import 'core/client_badge.dart';
 import 'core/events.dart';
-import 'core/irc_protocol.dart' show normalizeChannel;
+import 'core/irc_protocol.dart' show channelNameProblem, normalizeChannel;
 import 'core/relay.dart' as relay;
 import 'core/server_session.dart';
 import 'core/session.dart';
@@ -55,6 +55,27 @@ class ChatLine {
 const plainPasswordBlockedText =
     '비밀번호는 암호화 연결로만 보냅니다. 암호화 없이 보내면 같은 와이파이의 다른 사람이 '
     '비밀번호를 볼 수 있어요. 「암호화해서 연결」을 켜거나 비밀번호를 비워 주세요.';
+
+/// 암호화 없는 연결에서 채널 비밀번호를 보내려 할 때(A-016 8번, C-E04 나머지).
+/// 「…」 는 화면에 있는 진짜 이름이다. 폰에는 채팅에서 로그인 화면으로 가는 길이 없어,
+/// 자동 접속을 끄고 다시 켜는 길을 적는다
+const plainKeyBlockedText =
+    '채널 비밀번호는 같은 와이파이에서 엿볼 수 없게 암호화 연결로만 보냅니다. '
+    '설정에서 「켤 때 알아서 들어가기」를 끄고 앱을 다시 켠 뒤, 로그인 화면에서 '
+    '「암호화해서 연결」을 켜 주세요.';
+
+/// 놓친 대화에 「(확인 안 됨)」 줄이 있을 때 한 번 붙이는 풀이(PC 와 같은 글, A-016)
+const unvouchedNoteText =
+    '「(확인 안 됨)」은 말한 사람 본인도, 다른 사람도 확인해 주지 않은 줄이에요. '
+    '누가 꾸며 넣었을 수도 있어 따로 보여 드려요. 중요한 내용이면 말한 사람에게 확인해 보세요.';
+
+/// 서버가 내 프로필 고치기를 거절했을 때(403) 설정 화면에 보일 말(A-016 6번).
+/// 폰은 프로필 표를 메모리에만 둬서 앱을 다시 켜면 잃는다 - 다음 묶음에서 고친다
+const profileLockedNoteText =
+    '이 폰은 지금 내 프로필을 고칠 수 없어요. 앱을 다시 켜면 프로필 표를 잊어버리는 문제 '
+    '때문이에요(다음 업데이트에서 고칩니다). 얼굴 그림은 그대로 보이지만, 「춥채팅 모바일」 '
+    '표시가 새로 적히지 않고 놓친 대화에서 내 말이 「(확인 안 됨)」으로 보일 수 있어요. '
+    '급하면 관리자에게 「프로필 표 풀어 주기」를 부탁하세요(앱을 다시 켜기 전까지 됩니다).';
 
 class AppState extends ChangeNotifier {
   AppState() {
@@ -449,6 +470,8 @@ class AppState extends ChangeNotifier {
     // **채널 목록에 있어도 다시 보낸다.** 서버는 우리가 그 방에 있었다는 걸 잊었다 -
     // 우리 화면에만 남아 있으면 말을 해도 아무에게도 안 간다
     for (final room in rooms) {
+      // 암호화가 꺼진 채 열쇠 방을 다시 보내지 않는다(A-016 8번 - 들어갈 때와 같은 검사)
+      if (joinProblem(room, _keyFor(room)).isNotEmpty) continue;
       _session?.joinChannel(room, key: _keyFor(room));
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
@@ -533,9 +556,37 @@ class AppState extends ChangeNotifier {
   void Function(String)? onJoinForTest;
 
   void joinChannel(String name, {String key = ''}) {
+    final useKey = key.isNotEmpty ? key : _keyFor(name);
+    // 보내기 전에 막을 것이면 왜·어떻게를 상태줄에 보이고 보내지 않는다(A-016 8·11번)
+    final problem = joinProblem(name, useKey);
+    if (problem.isNotEmpty) {
+      statusText = '채널 입장 실패 · $problem';
+      _statusIsTransient = true;
+      notifyListeners();
+      return;
+    }
     onJoinForTest?.call(name);
     if (key.isNotEmpty) _channelKeys[_keyName(name)] = key;
-    _session?.joinChannel(name, key: key.isNotEmpty ? key : _keyFor(name));
+    _session?.joinChannel(name, key: useKey);
+  }
+
+  /// 채널 비밀번호를 보낼 수 있는 연결인가. IRC 는 「암호화해서 연결」일 때만(A-016 8번).
+  /// 서버 채팅은 늘 암호화돼 있다. 화면이 비밀번호 칸을 켤지 이것으로 정한다
+  bool get keysAllowed => chatKind != ChatKind.irc || _secure;
+
+  @visibleForTesting
+  set secureForTest(bool on) => _secure = on;
+
+  /// 보내기 전에 막을 입장이면 그 이유, 괜찮으면 빈 값.
+  ///
+  /// - IRC 방 이름 칸에 쉼표(방 여러 개)·띄어쓰기(뒤 칸이 열쇠로 나감)(A-016 11번)
+  /// - 암호화 없는 IRC 연결에서 채널 비밀번호(A-016 8번)
+  String joinProblem(String name, String key) {
+    if (chatKind != ChatKind.irc) return '';
+    final problem = channelNameProblem(name);
+    if (problem.isNotEmpty) return problem;
+    if (key.isNotEmpty && !keysAllowed) return plainKeyBlockedText;
+    return '';
   }
 
   // ------------------------------------------------------------ 올리기
