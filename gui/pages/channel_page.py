@@ -10,6 +10,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
 
+# 마우스를 올리면 뜨는 설명(A-016). 바뀐 규칙을 미리 알 수 있게 - 막히면 이유는 상태줄에 뜬다
+CHANNEL_INPUT_TIP = ("들어갈 방 이름 하나를 넣어요.\n"
+                     "쉼표(,)로 여러 방을 한 번에 넣을 수는 없어요 - 하나씩 들어가 주세요.")
+KEY_INPUT_TIP = ("비밀번호가 걸린 방일 때만 넣어요.\n"
+                 "같은 와이파이에서 엿볼 수 없게, 「SSL 암호화 사용」으로 접속했을 때만 보냅니다.")
+
 
 class ChannelPage(QWidget):
     def __init__(self, on_submit, on_back=None):
@@ -42,12 +48,14 @@ class ChannelPage(QWidget):
 
         self.channel_input = QLineEdit()
         self.channel_input.setPlaceholderText("채널명 (예: #친구들)")
+        self.channel_input.setToolTip(CHANNEL_INPUT_TIP)
         # 채널명/비번 입력창에서 Enter로 바로 입장 (매번 마우스로 버튼 누르지 않게)
         self.channel_input.returnPressed.connect(lambda: self.on_submit("join"))
         box.addWidget(self.channel_input)
 
         self.key_input = QLineEdit()
         self.key_input.setPlaceholderText("채널 비밀번호 (선택)")
+        self.key_input.setToolTip(KEY_INPUT_TIP)
         self.key_input.setEchoMode(QLineEdit.EchoMode.Password)
         self.key_input.returnPressed.connect(lambda: self.on_submit("join"))
         self.channel_input.textChanged.connect(self.key_input.clear)

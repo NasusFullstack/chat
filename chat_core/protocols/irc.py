@@ -123,6 +123,10 @@ class IrcProtocol(CommonCommands):
     def normalize_channel(self, channel: str) -> str:
         return irc_protocol.normalize_channel(channel)
 
+    def channel_name_problem(self, channel: str) -> str:
+        """방 이름 칸에 방 여러 개(쉼표)나 열쇠(띄어쓰기)를 넣었으면 그 이유(A-016 11번)."""
+        return irc_protocol.channel_name_problem(channel)
+
     # ---------- 슬래시 명령 ----------
     def command_specs(self):
         return _SPECS

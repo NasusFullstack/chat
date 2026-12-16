@@ -562,7 +562,8 @@ class MainWindow(QMainWindow):
     def _handle_add_channel(self):
         """채팅 화면 안에서 채널을 추가로 입장 (기존 채널을 떠나지 않음, 새 채널 생성은 지원 안 함)"""
         import gui_client  # 지연 import - 이유는 파일 맨 위 docstring 참고
-        channel, ok = gui_client.themed_get_text(self.chat_page, "채널 추가", "입장할 채널명:")
+        channel, ok = gui_client.themed_get_text(self.chat_page, "채널 추가",
+                                                 "입장할 채널명 (한 번에 하나):")
         channel = channel.strip()
         if not ok or not channel:
             return
@@ -655,6 +656,9 @@ class MainWindow(QMainWindow):
             request.protocol, request.host, request.port,
             transport=transport, on_event=self._on_domain_event,
         )
+        # 암호화 안 된 접속이면 채널 열쇠를 보내지 않는다(A-016 8번). 평문으로 내려가 다시
+        # 시도할 때도 체크를 끈 값으로 이 길을 다시 지나므로 실제 통로와 같다
+        self.session.transport_encrypted = bool(request.use_ssl)
         # 옛 세션이 걸어 둔 다시 들어가기 예약은 새 세션과 상관없다(A08·F30)
         self._rejoining = False
         self._pending_rooms = set()

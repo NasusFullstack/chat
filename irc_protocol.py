@@ -288,6 +288,28 @@ def normalize_channel(name: str) -> str:
     return name
 
 
+# 방 이름 칸에 넣으면 안 되는 꼴(A-016 11번, C-E32). 모바일 core/irc_protocol.dart 와 글자까지 같다
+MULTI_CHANNEL_TEXT = "한 번에 방 하나만 들어갈 수 있어요. 여러 방은 쉼표(,) 없이 하나씩 들어가 주세요."
+SPACE_IN_CHANNEL_TEXT = ("방 이름에는 띄어쓰기를 쓸 수 없어요. "
+                         "채널 비밀번호는 「채널 비밀번호」 칸에 따로 넣어 주세요.")
+
+
+def channel_name_problem(name: str) -> str:
+    """방 이름 칸 값이 IRC 방 **하나**의 이름이 아니면 사람에게 보여 줄 이유, 괜찮으면 "".
+
+    - 쉼표: IRC 는 `JOIN #a,#b` 를 방 여러 개로 받는다. 그러면 열쇠·이름 검사가 첫 방에만
+      되고 나머지는 검사 없이 들어간다 - 한 번에 하나만 받는다(C-E32, A-016 11번)
+    - 띄어쓰기: `JOIN #a 열쇠` 처럼 뒤 칸이 열쇠로 읽힌다. 채널 비밀번호 칸을 거치지 않고
+      열쇠가 나가면, 암호화 없는 접속에서 열쇠를 막는 검사(A-016 8번)도 건너뛴다
+    """
+    name = name.strip()
+    if "," in name:
+        return MULTI_CHANNEL_TEXT
+    if " " in name:
+        return SPACE_IN_CHANNEL_TEXT
+    return ""
+
+
 def format_ctcp_version_request(nick: str) -> str:
     """그 사람에게 '무슨 프로그램 쓰세요?'라고 묻는 줄."""
     return format_privmsg(nick, f"{CTCP_DELIM}{VERSION_CTCP_TAG}{CTCP_DELIM}")

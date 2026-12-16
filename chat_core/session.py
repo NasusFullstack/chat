@@ -67,6 +67,9 @@ class ChatSession:
         # 들어갈 때 넣은 채널 열쇠(메모리에만, 파일에 안 적는다). 다시 들어갈 때와
         # 놓친 대화 자리(relay.room_id)를 고를 때 쓴다
         self.channel_keys: dict[str, str] = {}
+        # 지금 통로가 암호화돼 있는가(SSL·wss). 어댑터가 접속할 때 정해 준다. 아니면 채널
+        # 열쇠를 보내지 않는다(A-016 8번) - 같은 와이파이의 누구든 그대로 읽는다
+        self.transport_encrypted = True
         self.active_channel = ""
         self.members: dict[str, set[str]] = {}
         self.nicknames: dict[str, str] = {}
@@ -282,6 +285,8 @@ class ChatSession:
         self.protocol.start_auth(self, user_id, password, "register")
 
     def create_channel(self, channel: str, key: str = ""):
+        if self._join_refused(channel, key):
+            return
         self._remember_key(channel, key)
         self.protocol.create_channel(self, channel, key)
 
@@ -289,8 +294,26 @@ class ChatSession:
         """채널에 들어간다. 열쇠를 안 주면 **전에 그 채널에 넣었던 열쇠**를 쓴다
         (다시 접속해서 저절로 들어갈 때 열쇠 채널만 빠지던 문제)."""
         key = key or self.channel_key(channel)
+        if self._join_refused(channel, key):
+            return
         self._remember_key(channel, key)
         self.protocol.join(self, channel, key)
+
+    def _join_refused(self, channel: str, key: str) -> bool:
+        """보내기 전에 막을 들어가기인가. 막으면 왜·어떻게를 ChannelJoinFailed 로 알린다.
+
+        - 방 이름 칸에 방 여러 개(쉼표)·열쇠(띄어쓰기)를 넣었다(A-016 11번). 프로토콜이
+          아는 규칙이라 물어본다(서버 채팅에는 이 규칙이 없다)
+        - 암호화 없는 접속에서 열쇠를 보내려 한다(A-016 8번)
+        """
+        check = getattr(self.protocol, "channel_name_problem", None)
+        problem = check(channel) if check else ""
+        if not problem and key and not self.transport_encrypted:
+            problem = constants.PLAIN_KEY_BLOCKED_TEXT
+        if not problem:
+            return False
+        self._emit(events.ChannelJoinFailed(channel, problem))
+        return True
 
     def _key_name(self, channel: str) -> str:
         # 서버 채팅 프로토콜에는 normalize_channel 이 없다 - 그때는 이름 그대로

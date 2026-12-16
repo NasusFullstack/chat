@@ -18,6 +18,12 @@ from gui import availability
 from gui.theme import APP_TITLE, DEFAULT_PLAIN_PORT, DEFAULT_SSL_PORT
 from version import APP_VERSION
 
+# 마우스를 올리면 뜨는 설명(A-016). 비밀번호·채널 비밀번호를 SSL 일 때만 보내게 바뀐 것을 미리 알린다
+SSL_TIP = ("켜면 주고받는 글과 비밀번호를 암호화합니다(권장).\n"
+           "끄면 같은 와이파이에서 엿볼 수 있어, 비밀번호와 채널 비밀번호는 보내지 않습니다.")
+IRC_PASSWORD_TIP = ("서버 계정(NickServ 등) 비밀번호예요. 없으면 비워 두세요.\n"
+                    "「SSL 암호화 사용」을 켰을 때만 보냅니다.")
+
 
 class LoginPage(QWidget):
     def __init__(self, on_submit, on_cancel):
@@ -77,6 +83,7 @@ class LoginPage(QWidget):
         box.addWidget(self.port_input)
 
         self.ssl_checkbox = QCheckBox("SSL 암호화 사용 (권장, 포트 6697)")
+        self.ssl_checkbox.setToolTip(SSL_TIP)
         # 기본은 켜둔다 - 평문으로 붙으면 대화와 비밀번호가 그대로 오간다
         self.ssl_checkbox.setChecked(True)
         self.ssl_checkbox.toggled.connect(self._on_ssl_toggled)
@@ -258,9 +265,11 @@ class LoginPage(QWidget):
         if is_irc:
             self.user_input.setPlaceholderText("닉네임")
             self.pw_input.setPlaceholderText("서버 계정 비밀번호 (없으면 비워두세요)")
+            self.pw_input.setToolTip(IRC_PASSWORD_TIP)
         else:
             self.user_input.setPlaceholderText("아이디")
             self.pw_input.setPlaceholderText("비밀번호")
+            self.pw_input.setToolTip("")
         self.register_btn.setVisible(not is_irc)
         self.login_btn.setText("접속" if is_irc else "로그인")
 
