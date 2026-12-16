@@ -126,12 +126,13 @@ jobs:
           APK=mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           # 위 「서명 확인」과 같은 apksigner 를 쓴다. v2.7.3 태그 실행(12-16)에서 지문을 못 읽어
           # 멈췄다 - 그때는 오류 출력을 버려서 까닭이 안 보였다. 이제 출력을 통째로 받아 두고,
-          # 「Signer #1」이 아닌 꼴(예: 「Signer (minSdkVersion=…)」)도 읽고, 못 읽으면 출력을 보여 준다
+          # 「Signer #1」이 아닌 꼴도 읽고(build-tools 37 의 apksigner 는
+          # 「V2 Signer: certificate SHA-256 digest: …」로 찍는다), 못 읽으면 출력을 보여 준다
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner
           echo "apksigner: $SIGNER"
           OUT=$("$SIGNER" verify --print-certs "$APK" 2>&1) || true
           GOT=$(printf '%s\n' "$OUT" \
-            | sed -n 's/^Signer[^:]* certificate SHA-256 digest: //p' | head -n 1 \
+            | sed -n 's/^.*[Ss]igner.* certificate SHA-256 digest: //p' | head -n 1 \
             | tr -d ' :' | tr 'A-F' 'a-f')
           echo "APK 서명 지문(SHA-256): ${GOT:-(읽지 못함)}"
           if [ "${#GOT}" -ne 64 ]; then
