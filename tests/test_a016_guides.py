@@ -191,7 +191,7 @@ check("모두 확인된 줄이면 풀이를 안 붙인다", mw.UNVOUCHED_NOTE_TE
 notes.clear()
 w._profile_refused(403, "이 자리는 다른 사람이 쓰고 있습니다")
 check("아이콘 보관이 거절(403)되면 왜·어떻게를 알린다",
-      notes == [mw.PROFILE_LOCKED_TEXT] and "프로필 표 풀어 주기" in mw.PROFILE_LOCKED_TEXT, notes)
+      notes == [mw.PROFILE_LOCKED_TEXT] and "「프로필 표 되돌리기」" in mw.PROFILE_LOCKED_TEXT, notes)
 notes.clear()
 w._profile_refused(507, "프로필 보관 자리가 꽉 찼습니다")
 check("다른 거절은 서버 문구를 그대로 붙인다", notes and "꽉 찼습니다" in notes[0], notes)
