@@ -7,8 +7,14 @@
 그래서 한 번 훑으면서 그림을 받아 서버에 이모티콘으로 등록하고, 보관함이 그 새 주소를
 보게 바꾼다. 원래 주소는 `from`에 남는다.
 
+## 사람이 눌렀을 때만 (A-016 7번, C-C10, 12-16)
+예전에는 로그인할 때마다 **저절로** 했다. 그러면 남이 정한 바깥 주소로 내 PC 가 요청을
+보내 그 사이트에 내 IP 가 남는다(바깥 이모티콘을 눌러야 받게 한 A-015 3번과 같은 문제).
+그래서 이모티콘 보관함의 「예전 이모티콘 옮기기」 단추를 눌러, IP 가 남는다는 확인 창에
+「예」를 했을 때만 한다(gui/emoji_picker.py).
+
 ## 조용히, 천천히
-사람이 시켜서 하는 일이 아니므로 방해하면 안 된다:
+옮기는 동안 채팅을 방해하면 안 된다:
 - **한 번에 하나씩**, 사이를 두고 한다. 200개를 한꺼번에 받으면 채팅이 버벅인다
 - 이미 우리 서버를 가리키는 것은 건너뛴다. 그래서 몇 번을 다시 돌려도 헛일을 안 한다
 - 실패해도 그냥 넘어간다. 다음에 켤 때 다시 해보면 된다(원본이 살아 있는 한)
@@ -29,8 +35,8 @@ from gui.uploader import Uploader
 # 하나 끝내고 다음까지 쉬는 시간. 서두를 이유가 전혀 없는 일이다
 GAP_MS = 2_500
 
-# 채팅을 열고 이만큼 지난 뒤에 시작한다(들어가자마자는 화면 그리느라 바쁘다)
-START_DELAY_MS = 20_000
+# 단추를 누르고 이만큼 뒤에 첫 것을 받는다(확인 창이 닫히고 화면이 다시 그려질 틈)
+START_DELAY_MS = 500
 
 DOWNLOAD_TIMEOUT_MS = 20_000
 
@@ -47,9 +53,15 @@ def needs_backup(item: dict) -> bool:
     return link_meta.is_safe_public_url(url)
 
 
+def count_candidates() -> int:
+    """옮길 수 있는 예전 이모티콘(바깥 주소로만 남은 것)이 몇 개인가."""
+    return sum(1 for item in emoji_store.load_emojis() if needs_backup(item))
+
+
 class EmojiBackup(QObject):
     """보관함을 훑으며 하나씩 서버로 옮긴다."""
 
+    started = Signal(int)          # 옮기려는 개수
     finished = Signal(int, int)    # 옮긴 개수, 옮기려 했던 개수
 
     def __init__(self, parent=None):
@@ -63,17 +75,23 @@ class EmojiBackup(QObject):
         self._current = None
         self._running = False
 
-    def start_later(self):
-        """옮길 게 있으면 조금 뒤에 시작한다."""
+    @property
+    def running(self) -> bool:
+        return self._running
+
+    def start_later(self) -> int:
+        """옮길 게 있으면 조금 뒤에 시작한다. 옮기려는 개수(없거나 이미 도는 중이면 0)."""
         if self._running:
-            return
+            return 0
         self._todo = [item for item in emoji_store.load_emojis() if needs_backup(item)]
         if not self._todo:
-            return
+            return 0
         self._total = len(self._todo)
         self._moved = 0
         self._running = True
+        self.started.emit(self._total)
         QTimer.singleShot(START_DELAY_MS, self._next)
+        return self._total
 
     def _next(self):
         if not self._todo:

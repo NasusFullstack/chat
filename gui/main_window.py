@@ -208,6 +208,7 @@ class MainWindow(QMainWindow):
         # 채널 목록 아래 톱니바퀴 - 트레이 메뉴의 '환경설정'과 같은 창을 연다
         # (설정 창을 여는 곳이 둘이지만 여는 코드는 트레이 쪽 하나만 둔다)
         self.chat_page.settings_requested.connect(self._tray.open_settings)
+        self.chat_page.emoji_backup_requested.connect(self.back_up_emojis)
         # 채널 목록을 펼치면 그만큼 **창이 넓어진다**(대화 영역을 뺏지 않는다).
         # 예전에는 창 폭이 그대로라 목록이 펼쳐질 때 대화창이 밀려 좁아졌고, 읽던 줄이
         # 다시 접히면서 화면이 출렁였다. 접을 때는 반대로 창이 좁아진다
@@ -335,20 +336,40 @@ class MainWindow(QMainWindow):
         self.chat_page.append_system(channel, "── 여기까지 ──")
 
     def back_up_emojis(self):
-        """예전부터 쓰던 이모티콘을 서버로 옮겨 담는다(한 번 하면 다음부터는 할 일이 없다)."""
+        """예전부터 쓰던 이모티콘을 서버로 옮겨 담는다 - **사람이 보관함에서 눌렀을 때만**.
+
+        로그인 때 저절로 하던 것은 껐다(A-016 7번, C-C10). 누른 사람에게는 시작과 끝을
+        채팅에 한 줄씩 알린다(아무 일도 안 일어난 것처럼 보이지 않게).
+        """
         if getattr(self, "_emoji_backup", None) is None:
             self._emoji_backup = EmojiBackup(self)
             self._emoji_backup.finished.connect(self._emoji_backup_done)
-        self._emoji_backup.start_later()
+        if self._emoji_backup.running:
+            self._emoji_backup_note("예전 이모티콘은 이미 옮기는 중입니다. 끝나면 여기에 알려 드릴게요.")
+            return
+        count = self._emoji_backup.start_later()
+        if count:
+            self._emoji_backup_note(
+                f"예전 이모티콘 {count}개를 서버로 옮기는 중입니다. "
+                "하나씩 천천히 옮기니 채팅은 그대로 쓰셔도 됩니다.")
+        else:
+            self._emoji_backup_note("옮길 예전 이모티콘이 없습니다. 모두 이미 서버에 있어요.")
+
+    def _emoji_backup_note(self, text: str):
+        channel = self.chat_page.active_channel()
+        if channel:
+            self.chat_page.append_system(channel, text)
 
     def _emoji_backup_done(self, moved: int, total: int):
         if not moved:
+            self._emoji_backup_note(
+                "예전 이모티콘을 옮기지 못했습니다. 원래 사이트에서 그림을 찾지 못했어요"
+                "(사이트가 지웠거나 잠시 막혔을 수 있습니다). 즐겨찾기에는 그대로 두니, "
+                "나중에 보관함에서 다시 눌러 보세요.")
             return
-        channel = self.chat_page.active_channel()
-        if channel:
-            self.chat_page.append_system(
-                channel, f"이모티콘 {moved}개를 서버에 보관했습니다"
-                         f"{'' if moved == total else f' ({total - moved}개는 원본을 못 찾음)'}.")
+        self._emoji_backup_note(
+            f"이모티콘 {moved}개를 서버에 보관했습니다"
+            f"{'' if moved == total else f' ({total - moved}개는 원본을 못 찾음)'}.")
 
     def publish_my_profile(self, editing: bool = False):
         """내 아이콘·닉네임을 중계 서버에 올린다(상대가 없어도 얼굴이 보이게).

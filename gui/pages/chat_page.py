@@ -50,6 +50,8 @@ class ChatPage(QWidget):
     """여러 채널을 탭으로 동시에 열어둘 수 있음"""
     # 환경설정 톱니가 눌렸다(창을 여는 일은 바깥이 한다)
     settings_requested = Signal()
+    # 이모티콘 보관함에서 「예전 이모티콘 옮기기」를 확인까지 눌렀다(A-016 7번)
+    emoji_backup_requested = Signal()
 
     def __init__(self, on_send, on_add_channel, on_leave_channel, on_set_avatar,
                  on_all_channels_left=None):
@@ -239,6 +241,7 @@ class ChatPage(QWidget):
         picker = EmojiPicker(self, fetcher=self._image_fetcher,
                              group=self.emoji_group())
         picker.emoji_chosen.connect(self._insert_emoji)
+        picker.backup_requested.connect(self.emoji_backup_requested)
         picker.finished.connect(lambda _=0: setattr(self, "_emoji_picker", None))
         self._emoji_picker = picker
         picker.show()

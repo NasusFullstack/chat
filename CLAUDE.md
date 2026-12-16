@@ -64,7 +64,7 @@ gui/                GUI 어댑터 (PySide6) - 화면만 담당
   server_chat_link.py 서버 채팅 통로(QWebSocket) - ChatClient 와 **같은 모양**
   chat_log_sync.py    놓친 대화를 중계 서버에 올리고 받아오기
   profile_sync.py     프로필(아이콘)과 **무슨 프로그램을 쓰는지**를 중계 서버로 주고받기
-  emoji_backup.py     예전 이모티콘을 서버로 옮겨 담기(한 번만)
+  emoji_backup.py     예전 이모티콘을 서버로 옮겨 담기(보관함 단추를 눌렀을 때만 - 저절로 하면 바깥 주소에 IP 가 남는다)
   battle/             전투 - 대기방·경기장·체력바·중계(net.py)
   ship/               배 그림(painter/sprite)
 relay.py            중계 서버 주소와 자리 id 계산(서버+닉네임 -> who)

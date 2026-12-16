@@ -22,6 +22,18 @@ from gui.link_preview import ImagePreview
 from gui.theme import IS_WINDOWS
 from gui.themed_dialogs import _MiniTitleBar
 
+# 「예전 이모티콘 옮기기」(A-016 7번). 로그인 때 저절로 옮기던 것을 끄고 사람이 누르는 길로
+# 바꿨다 - 예전 사용자가 헷갈리지 않게 단추에 설명을 달고, 누르면 IP 가 남는다는 것을 먼저 묻는다
+BACKUP_BUTTON_TEXT = "예전 이모티콘 {count}개 서버로 옮기기"
+BACKUP_TIP = ("즐겨찾기 중 바깥 사이트 주소로만 남아 있는 이모티콘입니다.\n"
+              "우리 서버로 옮겨 두면 원래 사이트에서 그림이 지워져도 계속 보입니다.\n"
+              "예전에는 로그인할 때 저절로 옮겼는데, 이제는 이 단추를 누를 때만 옮깁니다.")
+BACKUP_CONFIRM_TITLE = "예전 이모티콘 옮기기"
+BACKUP_CONFIRM_TEXT = ("바깥 사이트 주소로만 남은 이모티콘 {count}개를 우리 서버로 옮깁니다.\n"
+                       "옮기려면 그 사이트들에 한 번씩 접속하는데, 그때 그 사이트에 "
+                       "내 IP 주소가 남습니다.\n\n옮길까요?")
+BACKUP_RUNNING_TEXT = "옮기는 중… 채팅은 그대로 쓰셔도 됩니다"
+
 COLUMNS = 3
 ROWS = 4
 PER_PAGE = COLUMNS * ROWS
@@ -78,6 +90,8 @@ class EmojiPicker(QDialog):
     """고른 이모티콘 주소를 emoji_chosen으로 알려줌"""
 
     emoji_chosen = Signal(str)
+    # 「예전 이모티콘 옮기기」를 확인까지 눌렀다 - 옮기는 일은 창 밖(main_window)이 한다
+    backup_requested = Signal()
 
     def __init__(self, parent=None, fetcher=None, group=""):
         """group은 '누구와 같이 쓰는가' - 같은 채팅 서버를 쓰는 사람들(gui/emoji_shared.py).
@@ -127,6 +141,15 @@ class EmojiPicker(QDialog):
         self.shared_btn.setVisible(bool(group))
         self.mine_btn.setVisible(bool(group))
         body.addLayout(tabs)
+
+        # 즐겨찾기에 바깥 주소로만 남은 것이 있을 때만 보인다(A-016 7번)
+        self.backup_btn = QPushButton()
+        self.backup_btn.setObjectName("emojiAddBtn")
+        self.backup_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.backup_btn.setToolTip(BACKUP_TIP)
+        self.backup_btn.clicked.connect(self._ask_backup)
+        self._backup_asked = False
+        body.addWidget(self.backup_btn)
 
         top_row = QHBoxLayout()
         top_row.setSpacing(6)
@@ -256,9 +279,40 @@ class EmojiPicker(QDialog):
             "즐겨찾기에 넣어보세요.")
         self.empty_label.setVisible(not self._items)
         self.grid_host.setVisible(bool(self._items))
+        self._refresh_backup_btn()
         self.page_label.setText(f"{self._page + 1} / {self.page_count()}")
         self.prev_btn.setEnabled(self._page > 0)
         self.next_btn.setEnabled(self._page < self.page_count() - 1)
+
+    def _refresh_backup_btn(self):
+        """「예전 이모티콘 옮기기」 단추 - 즐겨찾기 칸에서, 옮길 것이 있을 때만."""
+        from gui.emoji_backup import count_candidates
+
+        if self._backup_asked:
+            self.backup_btn.setText(BACKUP_RUNNING_TEXT)
+            self.backup_btn.setEnabled(False)
+            self.backup_btn.setVisible(not self._shared_mode)
+            return
+        count = 0 if self._shared_mode else count_candidates()
+        self.backup_btn.setText(BACKUP_BUTTON_TEXT.format(count=count))
+        self.backup_btn.setEnabled(True)
+        self.backup_btn.setVisible(count > 0)
+
+    def _ask_backup(self):
+        """눌렀다 - IP 가 남는다는 것을 먼저 알리고, 「예」일 때만 옮기기를 부탁한다."""
+        import gui_client  # 지연 import - 이유는 gui/pages.py 맨 위 설명 참고
+        from gui.emoji_backup import count_candidates
+
+        count = count_candidates()
+        if not count:
+            self._refresh_backup_btn()
+            return
+        if not gui_client.themed_question(self, BACKUP_CONFIRM_TITLE,
+                                          BACKUP_CONFIRM_TEXT.format(count=count)):
+            return
+        self._backup_asked = True
+        self._refresh_backup_btn()
+        self.backup_requested.emit()
 
     def _on_picked(self, url: str):
         self.emoji_chosen.emit(url)

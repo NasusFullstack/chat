@@ -46,9 +46,9 @@ def _logged_in(view, event):
     view.session.restore_my_profile(avatar_store.load_avatars().get(event.user_id))
     # 그 아이콘을 중계 서버에도 올려둔다(내가 꺼져 있어도 남에게 보이게)
     view.publish_my_profile()
-    # 예전부터 쓰던 이모티콘을 서버로 옮겨 담는다(주소만 갖고 있으면 원본이 사라질 때
-    # 같이 깨진다). 조용히 천천히 하고, 옮길 게 없으면 시작도 안 한다
-    view.back_up_emojis()
+    # 예전 이모티콘을 서버로 옮기는 일은 **로그인 때 저절로 하지 않는다**(A-016 7번, C-C10).
+    # 저절로 하면 남이 정한 바깥 주소로 내 PC 가 요청해 그 사이트에 IP 가 남는다. 이모티콘
+    # 보관함의 「예전 이모티콘 옮기기」를 눌러 확인한 사람만 한다(main_window.back_up_emojis)
     # 지난번에 들어가 있던 방에 다시 들어간다. 들어갈 게 없으면 채널 선택 화면에
     # 그대로 머문다(처음 쓰는 사람은 거기서 고른다)
     view.rejoin_saved_channels()
