@@ -1,0 +1,118 @@
+{
+ "prefix": "/",
+ "action_empty": "\u0001ACTION \u0001",
+ "action": "\u0001ACTION 손을 흔든다\u0001",
+ "me_usage": "/me <행동>",
+ "parse": [
+  {
+   "text": "그냥 글",
+   "command": null,
+   "literal": "그냥 글"
+  },
+  {
+   "text": "/me 춤춘다",
+   "command": [
+    "me",
+    "춤춘다"
+   ],
+   "literal": "/me 춤춘다"
+  },
+  {
+   "text": "/me   여러 칸 띄움  ",
+   "command": [
+    "me",
+    "여러 칸 띄움"
+   ],
+   "literal": "/me   여러 칸 띄움  "
+  },
+  {
+   "text": "/ME 큰 글자",
+   "command": [
+    "me",
+    "큰 글자"
+   ],
+   "literal": "/ME 큰 글자"
+  },
+  {
+   "text": "/me",
+   "command": [
+    "me",
+    ""
+   ],
+   "literal": "/me"
+  },
+  {
+   "text": "/me ",
+   "command": [
+    "me",
+    ""
+   ],
+   "literal": "/me "
+  },
+  {
+   "text": "//me 명령 아님",
+   "command": null,
+   "literal": "/me 명령 아님"
+  },
+  {
+   "text": "//",
+   "command": null,
+   "literal": "/"
+  },
+  {
+   "text": "/",
+   "command": null,
+   "literal": "/"
+  },
+  {
+   "text": "/ 빗금 뒤 띄움",
+   "command": null,
+   "literal": "/ 빗금 뒤 띄움"
+  },
+  {
+   "text": "/join #일반",
+   "command": [
+    "join",
+    "#일반"
+   ],
+   "literal": "/join #일반"
+  },
+  {
+   "text": "/Nick 새이름",
+   "command": [
+    "nick",
+    "새이름"
+   ],
+   "literal": "/Nick 새이름"
+  },
+  {
+   "text": "/me@몽키 붙여 씀",
+   "command": [
+    "me@몽키",
+    "붙여 씀"
+   ],
+   "literal": "/me@몽키 붙여 씀"
+  },
+  {
+   "text": "/행동 한글 명령",
+   "command": [
+    "행동",
+    "한글 명령"
+   ],
+   "literal": "/행동 한글 명령"
+  },
+  {
+   "text": "a/me 가운데 빗금",
+   "command": null,
+   "literal": "a/me 가운데 빗금"
+  },
+  {
+   "text": "/me 🙂 그림 문자",
+   "command": [
+    "me",
+    "🙂 그림 문자"
+   ],
+   "literal": "/me 🙂 그림 문자"
+  }
+ ]
+}

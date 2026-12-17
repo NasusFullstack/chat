@@ -16,6 +16,7 @@ import 'core/chat_port.dart';
 import 'core/client_badge.dart';
 import 'core/events.dart';
 import 'core/irc_protocol.dart' show channelNameProblem, normalizeChannel;
+import 'core/message_kind.dart' show classifyMessage, resolveOutgoing;
 import 'core/relay.dart' as relay;
 import 'core/server_session.dart';
 import 'core/session.dart';
@@ -705,7 +706,17 @@ class AppState extends ChangeNotifier {
 
   void sendChat(String text) {
     if (current.isEmpty || text.trim().isEmpty) return;
-    final body = text.trim();
+
+    // 「/」로 시작하면 명령인지 먼저 가른다(PC 입력줄과 같은 규칙). /me 는 행동 틀로
+    // 바꿔 보내고, 폰이 모르는 명령은 **채팅으로 흘리지 않고** 왜인지 말한다
+    final out = resolveOutgoing(text.trim());
+    final error = out.error;
+    if (error != null) {
+      _add(current, ChatLine.system(text: error, at: DateTime.now()));
+      notifyListeners();
+      return;
+    }
+    final body = out.wire!;
 
     // **끊겨 있으면 버리지 않는다.** 홈으로 나갔다 오면 접속이 끊겨 있는데, 그때 친
     // 말이 그냥 사라지면 사람은 보낸 줄 안다. 모아뒀다가 다시 붙는 대로 보낸다
@@ -748,7 +759,7 @@ class AppState extends ChangeNotifier {
         _add(
           current.isEmpty ? one.channel : current,
           ChatLine.system(
-            text: '${one.channel}에 못 들어가 "${one.text}"를 보내지 못했습니다.',
+            text: '${one.channel}에 못 들어가 "${classifyMessage(one.text).$2}"를 보내지 못했습니다.',
             at: DateTime.now(),
           ),
         );

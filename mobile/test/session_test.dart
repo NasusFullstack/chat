@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:chupchat/core/message_kind.dart' show resolveOutgoing;
 import 'package:chupchat/core/session.dart';
 
 Map<String, dynamic> loadCases() {
@@ -41,6 +42,15 @@ void main() {
       for (final line in (c['lines'] as List).cast<String>()) {
         session.handleLine(line);
       }
+      // 내가 입력줄에 친 말 - 화면(AppState)이 하는 것과 같게 명령을 가른 뒤 보낸다
+      final beforeSay = sent.length;
+      for (final say in (c['say'] as List? ?? const [])) {
+        final pair = (say as List).cast<String>();
+        final wire = resolveOutgoing(pair[1]).wire;
+        if (wire != null) session.sendChat(pair[0], wire);
+      }
+      final wantSent = (c['sent_by_say'] as List? ?? const []).cast<String>();
+      expect(sent.sublist(beforeSay), wantSent, reason: '내가 친 말이 서버로 나간 줄이 PC와 다르다');
 
       final want = (c['events'] as List)
           .cast<Map<String, dynamic>>()

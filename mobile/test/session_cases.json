@@ -13,6 +13,8 @@
     ":앨리스!a@h JOIN #일반",
     ":앨리스!a@h PART #일반 :간다"
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -100,6 +102,8 @@
     ":irc.test 366 몽키 #일반 :End of /NAMES list.",
     ":irc.test 366 몽키 #일반 :End of /NAMES list."
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -140,6 +144,8 @@
     ":두리!d@h NOTICE #일반 :\u0001VERSION ChupChat\u0001",
     ":두리!d@h PRIVMSG #일반 :이건 보여야 한다"
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -169,7 +175,7 @@
    ],
    "sent": [
     "NAMES #일반",
-    "NOTICE 두리 :\u0001VERSION ChupChat 2.7.5 - https://github.com/NasusFullstack/chat\u0001"
+    "NOTICE 두리 :\u0001VERSION ChupChat 2.7.6 - https://github.com/NasusFullstack/chat\u0001"
    ]
   },
   {
@@ -182,6 +188,8 @@
     ":두리!d@h QUIT :Ping timeout",
     ":몽키!~m@h PART #일반"
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -253,6 +261,8 @@
     ":두리!d@h PRIVMSG #일반 :\u0001ACTION @몽키 쿡 찌른다\u0001",
     ":두리!d@h PRIVMSG #일반 :\u0001ACTION 닫는 표시 없음"
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -294,6 +304,109 @@
    ]
   },
   {
+   "name": "내가 친 /me 는 행동으로 나가고 내 화면에도 행동으로 보인다(폰 /me 보내기)",
+   "lines": [
+    ":irc.test 001 몽키 :Welcome",
+    ":몽키!~m@h JOIN #일반"
+   ],
+   "say": [
+    [
+     "#일반",
+     "/me 손을 흔든다"
+    ],
+    [
+     "#일반",
+     "/me 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 "
+    ],
+    [
+     "#일반",
+     "//me 는 명령이 아니라 글자"
+    ],
+    [
+     "#일반",
+     "/me"
+    ]
+   ],
+   "sent_by_say": [
+    "PRIVMSG #일반 :\u0001ACTION 손을 흔든다\u0001",
+    "PRIVMSG #일반 :\u0001ACTION 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는\u0001",
+    "PRIVMSG #일반 :\u0001ACTION 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게\u0001",
+    "PRIVMSG #일반 :\u0001ACTION 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동\u0001",
+    "PRIVMSG #일반 :/me 는 명령이 아니라 글자"
+   ],
+   "events": [
+    {
+     "type": "LoggedIn",
+     "user_id": "몽키"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키"
+     ]
+    },
+    {
+     "type": "ChannelJoined",
+     "channel": "#일반",
+     "text": "#일반 입장 완료"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "몽키",
+     "text": "손을 흔든다",
+     "mine": true,
+     "is_mention": false,
+     "kind": "action"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "몽키",
+     "text": "아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는",
+     "mine": true,
+     "is_mention": false,
+     "kind": "action"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "몽키",
+     "text": "행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게",
+     "mine": true,
+     "is_mention": false,
+     "kind": "action"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "몽키",
+     "text": "늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동",
+     "mine": true,
+     "is_mention": false,
+     "kind": "action"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "몽키",
+     "text": "/me 는 명령이 아니라 글자",
+     "mine": true,
+     "is_mention": false,
+     "kind": "chat"
+    }
+   ],
+   "sent": [
+    "NAMES #일반",
+    "PRIVMSG #일반 :\u0001ACTION 손을 흔든다\u0001",
+    "PRIVMSG #일반 :\u0001ACTION 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는\u0001",
+    "PRIVMSG #일반 :\u0001ACTION 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게\u0001",
+    "PRIVMSG #일반 :\u0001ACTION 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동 아주 길게 늘어놓는 행동\u0001",
+    "PRIVMSG #일반 :/me 는 명령이 아니라 글자"
+   ]
+  },
+  {
    "name": "이름을 모으는 사이 들고 난 사람도 맞게 남는다(C-C17)",
    "lines": [
     ":irc.test 001 몽키 :Welcome",
@@ -306,6 +419,8 @@
     ":고양이!c@h QUIT :Ping timeout",
     ":irc.test 366 몽키 #일반 :End of /NAMES list."
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -390,6 +505,8 @@
     ":몽키!~m@h PART #일반",
     ":irc.test 366 몽키 #일반 :End of /NAMES list."
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -436,6 +553,8 @@
     ":irc.test 353 몽키 = #DEV :앨리스",
     ":irc.test 366 몽키 #dev :End of /NAMES list."
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "LoggedIn",
@@ -473,6 +592,8 @@
     ":irc.test 433 * 몽키 :Nickname is already in use",
     ":irc.test 001 몽키_ :Welcome"
    ],
+   "say": [],
+   "sent_by_say": [],
    "events": [
     {
      "type": "NicknameRetrying",

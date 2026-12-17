@@ -89,6 +89,23 @@ SCENARIOS = [
         ],
     },
     {
+        "name": "내가 친 /me 는 행동으로 나가고 내 화면에도 행동으로 보인다(폰 /me 보내기)",
+        # 예전 폰은 「/」를 가르지 않아 `/me 춤춘다` 가 글자 그대로 채널에 나갔다.
+        # 긴 행동은 몸통을 나눈 뒤 조각마다 틀을 씌운다(틀째로 나누면 조각마다 틀이 깨진다)
+        "lines": [
+            f":irc.test 001 {ME} :Welcome",
+            f":{ME}!~m@h JOIN #일반",
+        ],
+        "say": [
+            ["#일반", "/me 손을 흔든다"],
+            ["#일반", "/me " + "아주 길게 늘어놓는 행동 " * 30],
+            ["#일반", "//me 는 명령이 아니라 글자"],
+            ["#일반", "/me"],
+            # 폰이 모르는 명령(/join 등)은 PC 와 일부러 다르다 - 보내지 않고 안내만 한다.
+            # 그래서 여기 넣지 않고 mobile/test/action_send_test.dart 가 따로 본다
+        ],
+    },
+    {
         "name": "이름을 모으는 사이 들고 난 사람도 맞게 남는다(C-C17)",
         # 353 과 366 사이에 들어오고·나가고·쫓겨나고·이름 바꾸고·접속 끊은 사람
         "lines": [
@@ -160,8 +177,9 @@ def _event_to_map(event) -> dict | None:
     return None
 
 
-def run(lines: list[str]) -> dict:
-    """줄들을 차례로 먹이고, 나온 이벤트와 서버로 나간 줄을 기록한다."""
+def run(lines: list[str], says: list[list[str]] = ()) -> dict:
+    """줄들을 차례로 먹이고, 그다음 내가 친 말(says)을 입력줄처럼 보낸다.
+    나온 이벤트와 서버로 나간 줄을 기록한다."""
     sent: list[str] = []
     got: list[dict] = []
 
@@ -174,18 +192,23 @@ def run(lines: list[str]) -> dict:
     session.pending_irc_nick = ME
     for line in lines:
         session.handle_incoming(irc_protocol.parse_line(line))
+    before_say = len(sent)
+    for channel, text in says:
+        session.send_message(channel, text)
 
     events_out = [m for m in (_event_to_map(e) for e in got) if m is not None]
-    return {"events": events_out, "sent": sent}
+    return {"events": events_out, "sent": sent, "sent_by_say": sent[before_say:]}
 
 
 def main() -> int:
     cases = []
     for scenario in SCENARIOS:
-        result = run(scenario["lines"])
+        result = run(scenario["lines"], scenario.get("say", []))
         cases.append({
             "name": scenario["name"],
             "lines": scenario["lines"],
+            "say": scenario.get("say", []),
+            "sent_by_say": result["sent_by_say"],
             "events": result["events"],
             "sent": result["sent"],
         })

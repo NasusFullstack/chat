@@ -8,6 +8,8 @@
 /// 각각 주석에 이유를 적어뒀다.
 library;
 
+import 'dart:convert';
+
 import 'battle_protocol.dart' as bp;
 import 'chat_port.dart';
 import 'events.dart';
@@ -91,9 +93,27 @@ class ChatSession implements ChatPort {
   ///
   /// IRC 서버는 내가 보낸 말을 나에게 되돌려주지 않는다. 그래서 여기서 올리지 않으면
   /// 내 말만 화면에 안 보인다(PC 앱의 `IrcProtocol.send_chat`과 같은 이유).
+  ///
+  /// /me(행동 틀)는 틀째로 나누면 조각마다 틀이 깨진다 - **몸통을 나눈 뒤** 조각마다 틀을
+  /// 씌운다(PC `IrcProtocol.send_chat`, C-C05). 화면에는 틀을 벗긴 행동으로 올린다.
   @override
   void sendChat(String channel, String text) {
     if (channel.isEmpty || text.isEmpty) return;
+    final (kind, body) = classifyMessage(text);
+    if (kind == kindAction) {
+      final limit = maxMessageBytes - utf8.encode(formatAction('')).length;
+      for (final piece in splitMessage(body, limit: limit)) {
+        send(formatPrivmsg(channel, formatAction(piece)));
+        emit(MessageReceived(
+          channel: channel,
+          sender: myId,
+          text: piece,
+          mine: true,
+          kind: kindAction,
+        ));
+      }
+      return;
+    }
     for (final piece in splitMessage(text)) {
       send(formatPrivmsg(channel, piece));
       emit(MessageReceived(
