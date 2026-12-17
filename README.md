@@ -5,7 +5,7 @@
 ![Qt](https://img.shields.io/badge/PySide6-Qt%206-41CD52?logo=qt&logoColor=white)
 ![flutter](https://img.shields.io/badge/Flutter-Android-02569B?logo=flutter&logoColor=white)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-99%20%2B%20328%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-99%20%2B%20355%20passing-brightgreen)
 
 **IRC 채팅 클라이언트 — 윈도우 앱(Python + PySide6)과 안드로이드 앱(Flutter).**
 
@@ -286,7 +286,7 @@ APK는 매번 **같은 키로 서명**됩니다(`CN=ChupChat`). 키가 달라지
 
 | | |
 |---|---|
-| **되는 것** | 채팅 · 여러 채널 · 참여자 목록(얼굴·프로그램 표시) · 사진/파일 보내기 · 이모티콘 · 놓친 대화 하루치 · 남의 `/me` 행동 보기 · 로그아웃 · 자동 업데이트 |
+| **되는 것** | 채팅 · 여러 채널 · 참여자 목록(얼굴·프로그램 표시) · 사진/파일 보내기 · 이모티콘 · 놓친 대화 하루치 · `/me` 행동 보내기·보기 · 로그아웃 · 자동 업데이트 |
 | **다시 붙기** | 홈에 나갔다 오거나 신호가 끊겨도 앱을 열면 **알아서 다시 붙고**, 그동안 오간 이야기가 채워집니다 |
 | **기억** | 이름과 들어갔던 채널을 기기에 적어두고 다음에 알아서 들어갑니다(끌 수 있습니다) |
 | **전투** | 배틀크루저 전투에 폰에서도 들어갑니다. **가로로 돌려서** 하고, 왼쪽 방향키 / 오른쪽 발사입니다 |
