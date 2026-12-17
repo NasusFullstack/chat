@@ -21,6 +21,7 @@ library;
 import 'battle_protocol.dart' as bp;
 import 'chat_port.dart';
 import 'events.dart';
+import 'message_kind.dart';
 
 /// 서버로 사전 하나 보내는 통로. 소켓을 여기 끌어들이지 않으려고 함수로 받는다.
 typedef SendMap = void Function(Map<String, Object?> payload);
@@ -211,11 +212,13 @@ class ServerSession implements ChatPort {
       for (final line in history) {
         if (line is! Map) continue;
         final sender = _text(line, 'sender', '?');
+        final (kind, body) = classifyMessage(_text(line, 'text'));
         s.emit(MessageReceived(
           channel: channel,
           sender: sender,
-          text: _text(line, 'text'),
+          text: body,
           mine: sender == s.myId,
+          kind: kind,
         ));
       }
     }
@@ -244,12 +247,15 @@ class ServerSession implements ChatPort {
       }
       return;
     }
+    // /me(행동)·공지 틀을 벗긴다 - 안 벗기면 제어 글자가 섞인 채로 보인다(PC 와 같은 판정)
+    final (kind, body) = classifyMessage(text);
     s.emit(MessageReceived(
       channel: channel,
       sender: sender,
-      text: text,
+      text: body,
       mine: sender == s.myId,
-      isMention: _mentionsMe(s, text),
+      isMention: _mentionsMe(s, body),
+      kind: kind,
     ));
   }
 

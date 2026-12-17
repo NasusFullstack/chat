@@ -169,7 +169,7 @@
    ],
    "sent": [
     "NAMES #일반",
-    "NOTICE 두리 :\u0001VERSION ChupChat 2.6.1 - https://github.com/NasusFullstack/chat\u0001"
+    "NOTICE 두리 :\u0001VERSION ChupChat 2.7.5 - https://github.com/NasusFullstack/chat\u0001"
    ]
   },
   {
@@ -242,6 +242,229 @@
    ],
    "sent": [
     "NAMES #일반"
+   ]
+  },
+  {
+   "name": "남이 보낸 /me 는 행동으로 보인다(C-C05)",
+   "lines": [
+    ":irc.test 001 몽키 :Welcome",
+    ":몽키!~m@h JOIN #일반",
+    ":두리!d@h PRIVMSG #일반 :\u0001ACTION 손을 흔든다\u0001",
+    ":두리!d@h PRIVMSG #일반 :\u0001ACTION @몽키 쿡 찌른다\u0001",
+    ":두리!d@h PRIVMSG #일반 :\u0001ACTION 닫는 표시 없음"
+   ],
+   "events": [
+    {
+     "type": "LoggedIn",
+     "user_id": "몽키"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키"
+     ]
+    },
+    {
+     "type": "ChannelJoined",
+     "channel": "#일반",
+     "text": "#일반 입장 완료"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "두리",
+     "text": "손을 흔든다",
+     "mine": false,
+     "is_mention": false,
+     "kind": "action"
+    },
+    {
+     "type": "MessageReceived",
+     "channel": "#일반",
+     "sender": "두리",
+     "text": "@몽키 쿡 찌른다",
+     "mine": false,
+     "is_mention": true,
+     "kind": "action"
+    }
+   ],
+   "sent": [
+    "NAMES #일반"
+   ]
+  },
+  {
+   "name": "이름을 모으는 사이 들고 난 사람도 맞게 남는다(C-C17)",
+   "lines": [
+    ":irc.test 001 몽키 :Welcome",
+    ":몽키!~m@h JOIN #일반",
+    ":irc.test 353 몽키 = #일반 :@몽키 두리 앨리스 밥 고양이",
+    ":새사람!s@h JOIN #일반",
+    ":앨리스!a@h PART #일반",
+    ":몽키!~m@h KICK #일반 밥 :그만",
+    ":두리!d@h NICK :두리2",
+    ":고양이!c@h QUIT :Ping timeout",
+    ":irc.test 366 몽키 #일반 :End of /NAMES list."
+   ],
+   "events": [
+    {
+     "type": "LoggedIn",
+     "user_id": "몽키"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키"
+     ]
+    },
+    {
+     "type": "ChannelJoined",
+     "channel": "#일반",
+     "text": "#일반 입장 완료"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키",
+      "새사람"
+     ]
+    },
+    {
+     "type": "SystemNotice",
+     "channel": "#일반",
+     "text": "새사람님이 입장했습니다.",
+     "has_time": true
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키",
+      "새사람"
+     ]
+    },
+    {
+     "type": "SystemNotice",
+     "channel": "#일반",
+     "text": "앨리스님이 나갔습니다.",
+     "has_time": true
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키",
+      "새사람"
+     ]
+    },
+    {
+     "type": "SystemNotice",
+     "channel": "#일반",
+     "text": "밥님이 내보내졌습니다 (그만).",
+     "has_time": true
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "두리2",
+      "몽키",
+      "새사람"
+     ]
+    }
+   ],
+   "sent": [
+    "NAMES #일반"
+   ]
+  },
+  {
+   "name": "안 들어간 방·나간 방의 늦은 이름 목록은 반영하지 않는다(C-C27)",
+   "lines": [
+    ":irc.test 001 몽키 :Welcome",
+    ":irc.test 353 몽키 = #남의방 :철수 영희",
+    ":irc.test 366 몽키 #남의방 :End of /NAMES list.",
+    ":몽키!~m@h JOIN #일반",
+    ":irc.test 353 몽키 = #일반 :몽키 두리",
+    ":몽키!~m@h PART #일반",
+    ":irc.test 366 몽키 #일반 :End of /NAMES list."
+   ],
+   "events": [
+    {
+     "type": "LoggedIn",
+     "user_id": "몽키"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": [
+      "몽키"
+     ]
+    },
+    {
+     "type": "ChannelJoined",
+     "channel": "#일반",
+     "text": "#일반 입장 완료"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#일반",
+     "users": []
+    },
+    {
+     "type": "SystemNotice",
+     "channel": "#일반",
+     "text": "몽키님이 나갔습니다.",
+     "has_time": true
+    },
+    {
+     "type": "ChannelLeft",
+     "channel": "#일반"
+    }
+   ],
+   "sent": [
+    "NAMES #일반"
+   ]
+  },
+  {
+   "name": "이름 목록이 다른 대소문자로 와도 들어간 방에 모은다",
+   "lines": [
+    ":irc.test 001 몽키 :Welcome",
+    ":몽키!~m@h JOIN #Dev",
+    ":irc.test 353 몽키 = #dev :몽키 두리",
+    ":irc.test 353 몽키 = #DEV :앨리스",
+    ":irc.test 366 몽키 #dev :End of /NAMES list."
+   ],
+   "events": [
+    {
+     "type": "LoggedIn",
+     "user_id": "몽키"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#Dev",
+     "users": [
+      "몽키"
+     ]
+    },
+    {
+     "type": "ChannelJoined",
+     "channel": "#Dev",
+     "text": "#Dev 입장 완료"
+    },
+    {
+     "type": "UserlistUpdated",
+     "channel": "#Dev",
+     "users": [
+      "두리",
+      "몽키",
+      "앨리스"
+     ]
+    }
+   ],
+   "sent": [
+    "NAMES #Dev"
    ]
   },
   {

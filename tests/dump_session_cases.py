@@ -78,6 +78,54 @@ SCENARIOS = [
         ],
     },
     {
+        "name": "남이 보낸 /me 는 행동으로 보인다(C-C05)",
+        # 예전 폰은 모르는 틀이라고 버려서 PC 에서 친 /me 가 폰에 안 보였다
+        "lines": [
+            f":irc.test 001 {ME} :Welcome",
+            f":{ME}!~m@h JOIN #일반",
+            ":두리!d@h PRIVMSG #일반 :\x01ACTION 손을 흔든다\x01",
+            f":두리!d@h PRIVMSG #일반 :\x01ACTION @{ME} 쿡 찌른다\x01",
+            ":두리!d@h PRIVMSG #일반 :\x01ACTION 닫는 표시 없음",
+        ],
+    },
+    {
+        "name": "이름을 모으는 사이 들고 난 사람도 맞게 남는다(C-C17)",
+        # 353 과 366 사이에 들어오고·나가고·쫓겨나고·이름 바꾸고·접속 끊은 사람
+        "lines": [
+            f":irc.test 001 {ME} :Welcome",
+            f":{ME}!~m@h JOIN #일반",
+            f":irc.test 353 {ME} = #일반 :@{ME} 두리 앨리스 밥 고양이",
+            ":새사람!s@h JOIN #일반",
+            ":앨리스!a@h PART #일반",
+            f":{ME}!~m@h KICK #일반 밥 :그만",
+            ":두리!d@h NICK :두리2",
+            ":고양이!c@h QUIT :Ping timeout",
+            f":irc.test 366 {ME} #일반 :End of /NAMES list.",
+        ],
+    },
+    {
+        "name": "안 들어간 방·나간 방의 늦은 이름 목록은 반영하지 않는다(C-C27)",
+        "lines": [
+            f":irc.test 001 {ME} :Welcome",
+            f":irc.test 353 {ME} = #남의방 :철수 영희",
+            f":irc.test 366 {ME} #남의방 :End of /NAMES list.",
+            f":{ME}!~m@h JOIN #일반",
+            f":irc.test 353 {ME} = #일반 :{ME} 두리",
+            f":{ME}!~m@h PART #일반",
+            f":irc.test 366 {ME} #일반 :End of /NAMES list.",
+        ],
+    },
+    {
+        "name": "이름 목록이 다른 대소문자로 와도 들어간 방에 모은다",
+        "lines": [
+            f":irc.test 001 {ME} :Welcome",
+            f":{ME}!~m@h JOIN #Dev",
+            f":irc.test 353 {ME} = #dev :{ME} 두리",
+            f":irc.test 353 {ME} = #DEV :앨리스",
+            f":irc.test 366 {ME} #dev :End of /NAMES list.",
+        ],
+    },
+    {
         "name": "닉네임이 밀리면 다시 시도한다",
         "lines": [
             f":irc.test 433 * {ME} :Nickname is already in use",

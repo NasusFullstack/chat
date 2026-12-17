@@ -12,6 +12,7 @@ import 'battle_protocol.dart' as bp;
 import 'chat_port.dart';
 import 'events.dart';
 import 'irc_protocol.dart';
+import 'message_kind.dart';
 
 /// 서버로 한 줄 보내는 통로. 소켓을 여기 끌어들이지 않으려고 함수로 받는다.
 typedef SendLine = void Function(String line);
@@ -200,13 +201,18 @@ class ChatSession implements ChatPort {
   }
 
   static void _onNamReply(ChatSession s, IrcMessage msg) {
-    final channel = msg.params.length > 2 ? msg.params[2] : '';
+    final channel = s._namesKey(msg.params.length > 2 ? msg.params[2] : '');
     s._namesBuffer.putIfAbsent(channel, () => []).addAll(parseNamesReply(msg));
   }
 
   static void _onEndOfNames(ChatSession s, IrcMessage msg) {
-    final channel = msg.params.length > 1 ? msg.params[1] : '';
+    final channel = s._namesKey(msg.params.length > 1 ? msg.params[1] : '');
     final found = s._namesBuffer.remove(channel) ?? const <String>[];
+    if (!s.members.containsKey(channel)) {
+      // 나간 뒤에 늦게 온 목록이거나 안 들어간 방의 목록이다 - 그 방 참여자 목록을
+      // 만들지 않는다(PC C-C27). 만들면 안 들어간 방에 남의 이름이 생긴다
+      return;
+    }
     if (found.isEmpty) {
       // **빈 목록은 반영하지 않는다.** 353 없이 366만 오는 경우가 있는데(요청이 겹치거나
       // 다른 데서 NAMES를 부르거나), 그걸 그대로 쓰면 참여자 목록이 통째로 비어버린다.
@@ -228,6 +234,9 @@ class ChatSession implements ChatPort {
       s.emit(ChannelJoined(channel, '$channel 입장 완료'));
       s.send(formatNames(channel));
     } else {
+      // 이름 목록을 모으는 중이면(353~366 사이) 거기에도 넣는다 - 안 그러면 366 이
+      // 모아 둔 옛 목록으로 덮어 방금 들어온 사람이 빠진다(PC C-C17)
+      s._namesBuffer[s._namesKey(channel)]?.add(nick);
       s.emit(SystemNotice(channel, '$nick님이 입장했습니다.', hasTime: true));
     }
   }
@@ -236,8 +245,12 @@ class ChatSession implements ChatPort {
     final nick = msg.sourceNick;
     final channel = msg.params.isNotEmpty ? msg.params.first : '';
     s._removeMember(channel, nick);
+    s._namesDrop(channel, nick);
     s.emit(SystemNotice(channel, '$nick님이 나갔습니다.', hasTime: true));
     if (nick == s.myId) {
+      // 모으던 이름 목록도 버린다 - 늦게 온 366 이 나간 방 목록을 되살리지 않게(PC C-C17·27).
+      // 열쇠는 방 목록에서 빼기 **전에** 구한다(빼고 나면 대소문자를 맞출 곳이 없다)
+      s._namesBuffer.remove(s._namesKey(channel));
       s.members.remove(channel);
       s.emit(ChannelLeft(channel));
     }
@@ -250,6 +263,7 @@ class ChatSession implements ChatPort {
     final target = msg.params[1];
     final reason = msg.params.length > 2 ? msg.trailing : '';
     s._removeMember(channel, target);
+    s._namesDrop(channel, target);
     s.emit(SystemNotice(channel,
         '$target님이 내보내졌습니다${reason.isEmpty ? '' : ' ($reason)'}.', hasTime: true));
     if (target == s.myId) {
@@ -263,6 +277,10 @@ class ChatSession implements ChatPort {
   static void _onQuit(ChatSession s, IrcMessage msg) {
     // QUIT은 채널 정보가 없다. 그 사람이 있던 **모든 채널**에 반영해야 한다
     final nick = msg.sourceNick;
+    // 모으던 이름 목록에서도 뺀다(PC C-C17)
+    for (final names in s._namesBuffer.values) {
+      names.removeWhere((u) => u == nick);
+    }
     for (final channel in s.members.keys.toList()) {
       if (s.members[channel]?.contains(nick) ?? false) {
         s._removeMember(channel, nick);
@@ -279,6 +297,12 @@ class ChatSession implements ChatPort {
       s.myId = newNick;
       s.wantedNick = newNick;
       s.emit(LoggedIn(newNick));
+    }
+    // 모으던 이름 목록에서도 바꾼다(PC C-C17)
+    for (final names in s._namesBuffer.values) {
+      for (var i = 0; i < names.length; i++) {
+        if (names[i] == oldNick) names[i] = newNick;
+      }
     }
     for (final channel in s.members.keys.toList()) {
       final set = s.members[channel]!;
@@ -310,7 +334,9 @@ class ChatSession implements ChatPort {
       s.send(formatVersionReply(who, ourClientVersion(s.appVersion)));
       return;
     }
-    if (isCtcpFrame(text)) {
+    final (kind, body) = classifyMessage(text);
+    // /me 는 틀로 시작해도 사람 말이다 - 숨기지 않고 아래에서 보여 준다(PC C-C05)
+    if (isCtcpFrame(text) && kind != kindAction) {
       // 전투 방 알림이면 알려준다 - 이걸 못 알아들으면 폰에서는 전투에 아예 못 들어간다.
       // **방 번호 모양을 먼저 검사한다** - 다른 클라이언트가 흉내낸 값일 수 있다
       final room = bp.parseRoomNotice(text);
@@ -331,11 +357,13 @@ class ChatSession implements ChatPort {
     s.emit(MessageReceived(
       channel: channel,
       sender: sender,
-      text: text,
+      text: body,
       mine: false,
-      isMention: s.myId.isNotEmpty && text.contains('@${s.myId}'),
-      // 귓속말은 지금 보는 채널에 보일 뿐 그 채널 말이 아니다 - 채널 기록에 안 올린다(G01)
-      kind: isWhisper ? 'whisper' : 'chat',
+      isMention: s.myId.isNotEmpty && body.contains('@${s.myId}'),
+      // 귓속말은 지금 보는 채널에 보일 뿐 그 채널 말이 아니다 - 채널 기록에 안 올린다(G01).
+      // 귓속말로 온 /me 도 귓속말로 둔다(PC 는 행동으로 그리고 따로 안 올린다 - 폰은 종류 하나로
+      // 둘 다 나타낼 수 없어서 안 올리는 쪽을 지킨다)
+      kind: isWhisper ? 'whisper' : kind,
     ));
   }
 
@@ -352,6 +380,21 @@ class ChatSession implements ChatPort {
 
   static void _onError(ChatSession s, IrcMessage msg) {
     s.emit(ConnectionClosed(msg.trailing));
+  }
+
+  /// IRC 채널 이름은 대소문자를 가리지 않는다. 353·366 이 다른 표기로 오면(`#Dev`/`#dev`)
+  /// 모아 둔 이름이 통째로 엇갈리므로 들어가 있는 방 이름으로 맞춘다(PC `_names_key`)
+  String _namesKey(String channel) {
+    final low = channel.toLowerCase();
+    for (final joined in members.keys) {
+      if (joined.toLowerCase() == low) return joined;
+    }
+    return channel;
+  }
+
+  /// 모으던 이름 목록에서 그 사람을 뺀다(353~366 사이에 나간 사람, PC C-C17)
+  void _namesDrop(String channel, String nick) {
+    _namesBuffer[_namesKey(channel)]?.removeWhere((u) => u == nick);
   }
 
   /// 참여자가 하나 늘었다. **바로 알린다** - 알리는 시점이 곳곳으로 갈라지면

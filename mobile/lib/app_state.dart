@@ -36,13 +36,15 @@ class ChatLine {
     required this.mine,
     required this.isMention,
     required this.at,
+    this.kind = 'chat',
   })  : isSystem = false;
 
   ChatLine.system({required this.text, required this.at})
       : sender = '',
         mine = false,
         isMention = false,
-        isSystem = true;
+        isSystem = true,
+        kind = 'chat';
 
   final String sender;
   final String text;
@@ -50,6 +52,10 @@ class ChatLine {
   final bool isMention;
   final bool isSystem;
   final DateTime at;
+
+  /// `action`(/me) · `notice` · `whisper` · `chat` - 판정은 세션이 했다. 화면은
+  /// action 을 「* 이름 행동」, notice 를 「-이름- 내용」으로 그린다(PC 와 같은 관행)
+  final String kind;
 }
 
 /// 암호화를 끄고 비밀번호를 넣었을 때 보여줄 말. 왜 막혔는지와 어떻게 하면 되는지를 같이 쓴다
@@ -1000,6 +1006,7 @@ class AppState extends ChangeNotifier {
             mine: mine,
             isMention: isMention,
             at: DateTime.now(),
+            kind: kind,
           ),
         );
         if (!mine && channel != current) {

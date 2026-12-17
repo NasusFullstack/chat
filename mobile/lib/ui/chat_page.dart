@@ -523,6 +523,17 @@ class _Line extends StatelessWidget {
     }
     final fileUrl = _fileUrl;
     final body = _textWithoutFile;
+    // /me 는 「* 이름 행동」(기울임), 공지는 「-이름- 내용」 - IRC 프로그램들의 관행이고
+    // PC 도 같다(gui/components/message_item.py). 보통 말은 「이름: 내용」
+    final isAction = line.kind == 'action';
+    final isNotice = line.kind == 'notice';
+    final name = state.displayName(line.sender);
+    final head = isAction ? '* $name ' : isNotice ? '-$name- ' : '$name: ';
+    final kindColor = isAction
+        ? const Color(0xFFB39DDB)
+        : isNotice
+            ? const Color(0xFF7FD6A8)
+            : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -541,13 +552,19 @@ class _Line extends StatelessWidget {
                   RichText(
                     textScaler: MediaQuery.textScalerOf(context),
                     text: TextSpan(
-                      style: DefaultTextStyle.of(context).style,
+                      style: kindColor == null
+                          ? DefaultTextStyle.of(context).style
+                          : DefaultTextStyle.of(context).style.copyWith(
+                                color: kindColor,
+                                fontStyle: isAction ? FontStyle.italic : null,
+                              ),
                       children: [
                         TextSpan(
-                          text: '${state.displayName(line.sender)}: ',
+                          text: head,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: line.mine ? scheme.primary : scheme.tertiary,
+                            color: kindColor ??
+                                (line.mine ? scheme.primary : scheme.tertiary),
                           ),
                         ),
                         // 이모티콘은 글 사이에 **그림으로** 들어간다. 주소 글자가
