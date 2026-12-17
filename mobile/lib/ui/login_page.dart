@@ -114,7 +114,8 @@ class _LoginPageState extends State<LoginPage>
       _fill(last);
       _ready = true;
     });
-    if (last.canAuto) await _connect();
+    // 방금 로그아웃하고 온 것이면 알아서 들어가지 않는다(A-017)
+    if (last.canAuto && !widget.state.autoLoginHeld) await _connect();
   }
 
   /// 기억해둔 값을 칸에 넣는다.

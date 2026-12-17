@@ -76,7 +76,10 @@ class _ChupChatAppState extends State<ChupChatApp>
           onDone: () => setState(() => _scene = _Scene.chat),
         );
       case _Scene.chat:
-        return ChatPage(state: _state);
+        return ChatPage(
+          state: _state,
+          onLogout: () => setState(() => _scene = _Scene.login),
+        );
     }
   }
 

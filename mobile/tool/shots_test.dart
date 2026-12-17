@@ -259,7 +259,7 @@ void main() {
   testWidgets('4 - 채팅 화면', (tester) async {
     useRealPhone(tester);
     final key = GlobalKey();
-    await tester.pumpWidget(frame(key, ChatPage(state: fakeChat())));
+    await tester.pumpWidget(frame(key, ChatPage(state: fakeChat(), onLogout: () {})));
     await tester.pump();
     await letImagesDecode(tester);
     await scrollToBottom(tester);
@@ -298,7 +298,7 @@ void main() {
   testWidgets('6 - 채널 목록 서랍', (tester) async {
     useRealPhone(tester);
     final key = GlobalKey();
-    await tester.pumpWidget(frame(key, ChatPage(state: fakeChat())));
+    await tester.pumpWidget(frame(key, ChatPage(state: fakeChat(), onLogout: () {})));
     await tester.pump();
     await letImagesDecode(tester);
     await scrollToBottom(tester);

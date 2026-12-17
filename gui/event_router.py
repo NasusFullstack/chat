@@ -116,7 +116,7 @@ def _channel_join_failed(view, event):
     else:
         text = event.text
         if text == domain_constants.PLAIN_KEY_BLOCKED_TEXT:
-            # 채팅 화면에는 「← 로그인 화면으로」가 없다 - 거기까지 가는 길을 더한 글로(A-016)
+            # 채팅 화면에는 「← 로그인 화면으로」가 없다 - 대신 있는 「로그아웃」 길을 적은 글로(A-016·A-017)
             text = domain_constants.PLAIN_KEY_BLOCKED_CHAT_TEXT
         view.warn("채널 입장 실패", text)
 

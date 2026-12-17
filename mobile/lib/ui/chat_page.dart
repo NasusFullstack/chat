@@ -23,9 +23,12 @@ import 'room_picker.dart';
 import 'settings_page.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key, required this.state});
+  const ChatPage({super.key, required this.state, this.onLogout});
 
   final AppState state;
+
+  /// 로그아웃이 끝났다 - 로그인 화면으로 보내는 일은 부른 쪽이 한다(A-017)
+  final VoidCallback? onLogout;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -190,6 +193,30 @@ class _ChatPageState extends State<ChatPage> {
     widget.state.joinChannel(picked.name, key: picked.key);
   }
 
+  /// 「로그아웃」 - 실수로 눌러도 바로 끊기지 않게 한 번 묻는다(PC 와 같은 글)
+  Future<void> _askLogout() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('로그아웃'),
+        content: const Text(logoutConfirmText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('아니오'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('로그아웃'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await widget.state.logout();
+    widget.onLogout?.call();
+  }
+
   void _showSettings() {
     Navigator.push(
       context,
@@ -252,6 +279,11 @@ class _ChatPageState extends State<ChatPage> {
             onPressed: _showSettings,
             icon: const Icon(Icons.settings_outlined),
             tooltip: '설정',
+          ),
+          IconButton(
+            onPressed: widget.onLogout == null ? null : _askLogout,
+            icon: const Icon(Icons.logout),
+            tooltip: '로그아웃',
           ),
         ],
       ),

@@ -248,9 +248,10 @@ w.stack.setCurrentWidget(w.chat_page)
 w._handle_add_channel()
 check("암호화 없는 접속이면 비밀번호를 묻는 자리에서 「보내지 않아요」를 미리 알린다",
       len(asked_labels) == 2 and "보내지 않아요" in asked_labels[1], asked_labels)
-check("채팅 화면에서 막히면 채널 화면으로 가는 길까지 알린다",
+check("채팅 화면에서 막히면 「로그아웃」으로 가는 길까지 알린다(진짜 단추 이름)",
       warned == [("채널 입장 실패", constants.PLAIN_KEY_BLOCKED_CHAT_TEXT)]
-      and "채널을 모두 나간 뒤" in constants.PLAIN_KEY_BLOCKED_CHAT_TEXT
+      and f"「{w.chat_page.logout_btn.text()}」" in constants.PLAIN_KEY_BLOCKED_CHAT_TEXT
+      and f"「{w.chat_page.avatar_btn.text()}」" in constants.PLAIN_KEY_BLOCKED_CHAT_TEXT
       and plain_sent == [], (warned, plain_sent))
 
 print("\n=== 검증 결과 (A-016 헷갈림 막기) ===")

@@ -58,12 +58,18 @@ const plainPasswordBlockedText =
     '비밀번호를 볼 수 있어요. 「암호화해서 연결」을 켜거나 비밀번호를 비워 주세요.';
 
 /// 암호화 없는 연결에서 채널 비밀번호를 보내려 할 때(A-016 8번, C-E04 나머지).
-/// 「…」 는 화면에 있는 진짜 이름이다. 폰에는 채팅에서 로그인 화면으로 가는 길이 없어,
-/// 자동 접속을 끄고 다시 켜는 길을 적는다
+/// 「…」 는 화면에 있는 진짜 이름이다(채팅 화면 위쪽 아이콘의 이름과 로그인 화면의 칸).
+/// 예전에는 채팅에서 로그인 화면으로 가는 길이 없어 자동 접속을 끄고 앱을 다시 켜라고
+/// 적었다 - 이제 「로그아웃」이 있다(A-017)
 const plainKeyBlockedText =
     '채널 비밀번호는 같은 와이파이에서 엿볼 수 없게 암호화 연결로만 보냅니다. '
-    '설정에서 「켤 때 알아서 들어가기」를 끄고 앱을 다시 켠 뒤, 로그인 화면에서 '
+    '채팅 화면 맨 위 오른쪽 「로그아웃」을 눌러 로그인 화면으로 간 뒤 '
     '「암호화해서 연결」을 켜 주세요.';
+
+/// 채팅 화면 「로그아웃」을 눌렀을 때 묻는 말(A-017, PC 와 같은 글)
+const logoutConfirmText = '로그인 화면으로 돌아갈까요?\n'
+    '이름·서버·암호화를 바꿀 때 씁니다. 들어가 있던 채널은 기억해 두었다가 '
+    '다음에 들어오면 다시 들어갑니다.';
 
 /// 놓친 대화에 「(확인 안 됨)」 줄이 있을 때 한 번 붙이는 풀이(PC 와 같은 글, A-016)
 const unvouchedNoteText =
@@ -303,6 +309,11 @@ class AppState extends ChangeNotifier {
   /// 이름을 기억할까 / 다음에 알아서 들어갈까. 로그인 화면의 체크 두 개다
   bool rememberLogin = true;
   bool autoLogin = true;
+
+  /// 이번 실행에서 사람이 직접 로그아웃했나. 그러면 로그인 화면이 알아서 다시 들어가지
+  /// 않는다 - 안 그러면 로그인 화면에 닿자마자 방금 나온 이름으로 다시 들어가서 이름·서버를
+  /// 바꿀 수가 없다(PC 의 `_auto_login_suppressed` 와 같다). 저장된 설정은 그대로 둔다
+  bool autoLoginHeld = false;
 
   // 예전에는 여기서 안드로이드 서비스를 띄워 접속을 붙잡아 뒀다. 한국 폰의
   // 보이스피싱 탐지가 그걸 보고 **설치 자체를 막아서** 뺐다(mobile/README.md).
@@ -758,6 +769,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 채팅 화면 「로그아웃」(A-017). 끊고, 이번 실행 동안은 알아서 다시 들어가지 않는다
+  Future<void> logout() async {
+    autoLoginHeld = true;
+    await disconnect();
+  }
+
   Future<void> disconnect() async {
     // 일부러 끊는 것이다 - 다시 붙기를 완전히 접는다
     _leaving = true;
@@ -766,7 +783,10 @@ class AppState extends ChangeNotifier {
     // 그 사이에 없던 사람이 그만큼을 영영 못 본다
     _flushTimer?.cancel();
     _aliveTimer?.cancel();
-    await _logs?.flush();
+    // 사람이 「로그아웃」을 누르고 기다리는 자리다 - 중계 서버가 굼떠도 3초 넘게 붙잡지
+    // 않는다(방마다 15초씩 기다리면 눌러도 아무 일이 없는 것처럼 보인다). 보내기는 뒤에서
+    // 마저 간다
+    await _logs?.flush().timeout(const Duration(seconds: 3), onTimeout: () {});
     _session?.quit();
     await _client.close();
     _session = null;

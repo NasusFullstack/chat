@@ -73,6 +73,10 @@ UNVOUCHED_NOTE_TEXT = ("「(확인 안 됨)」은 말한 사람 본인도, 다�
 # 로그아웃 때 로그인 칸의 비밀번호를 비운 것을 알리는 말(A-015 5번 → A-016 헷갈림 막기)
 LOGOUT_PASSWORD_CLEARED_TEXT = ("같은 PC를 쓰는 다른 사람이 그대로 들어가지 않게 비밀번호 칸을 비웠어요. "
                                 "다시 들어가려면 비밀번호를 넣어 주세요.")
+# 채팅 화면 「로그아웃」을 눌렀을 때 묻는 말(A-017). 실수로 눌러도 바로 끊기지 않게 한 번 묻는다
+LOGOUT_CONFIRM_TEXT = ("로그인 화면으로 돌아갈까요?\n"
+                       "이름·서버·암호화를 바꿀 때 씁니다. 들어가 있던 채널은 기억해 두었다가 "
+                       "다음에 들어오면 다시 들어갑니다.")
 
 # 로그인 폼(카드 582px) + 커스텀 타이틀바(36px) + 위아래 여백이 스크롤 없이 다 들어가는 크기.
 # 이 화면들은 크기를 고정해서 내용이 잘리거나 휠을 굴려야 하는 일이 없게 함
@@ -223,6 +227,7 @@ class MainWindow(QMainWindow):
         # (설정 창을 여는 곳이 둘이지만 여는 코드는 트레이 쪽 하나만 둔다)
         self.chat_page.settings_requested.connect(self._tray.open_settings)
         self.chat_page.emoji_backup_requested.connect(self.back_up_emojis)
+        self.chat_page.logout_requested.connect(self._confirm_logout)
         # 채널 목록을 펼치면 그만큼 **창이 넓어진다**(대화 영역을 뺏지 않는다).
         # 예전에는 창 폭이 그대로라 목록이 펼쳐질 때 대화창이 밀려 좁아졌고, 읽던 줄이
         # 다시 접히면서 화면이 출렁였다. 접을 때는 반대로 창이 좁아진다
@@ -1111,6 +1116,12 @@ class MainWindow(QMainWindow):
             self.client.flush_pending()
         except Exception:  # noqa: BLE001 - 끝내는 중이라 무슨 일이 있어도 종료는 돼야 한다
             pass
+    def _confirm_logout(self):
+        """채팅 화면 「로그아웃」 - 한 번 묻고 채널 화면의 「← 로그인 화면으로」와 같은 길로 간다."""
+        import gui_client  # 1번 규칙: 맨 위에서 가져오면 빌드한 exe 에서만 순환참조로 죽는다
+        if gui_client.themed_question(self, "로그아웃", LOGOUT_CONFIRM_TEXT):
+            self._handle_back_to_login()
+
     def _handle_back_to_login(self):
         """채널 화면에서 로그인 화면으로 되돌아가기(로그아웃).
 

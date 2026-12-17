@@ -79,7 +79,9 @@ void main() {
       expect(asked, isEmpty, reason: '열쇠가 실린 입장이 나갔다');
       expect(state.chatStatus, contains(plainKeyBlockedText));
       expect(plainKeyBlockedText, contains('「암호화해서 연결」'));
-      expect(plainKeyBlockedText, contains('「켤 때 알아서 들어가기」'));
+      // 가는 길은 채팅 화면의 진짜 단추 이름이어야 한다(A-017 - 앱을 다시 켜는 먼 길 대신)
+      expect(plainKeyBlockedText, contains('「로그아웃」'));
+      expect(plainKeyBlockedText, isNot(contains('다시 켠')));
 
       state.joinChannel('#일반');
       expect(asked, ['#일반'], reason: '열쇠 없는 방은 그대로 들어간다');

@@ -52,6 +52,8 @@ class ChatPage(QWidget):
     settings_requested = Signal()
     # 이모티콘 보관함에서 「예전 이모티콘 옮기기」를 확인까지 눌렀다(A-016 7번)
     emoji_backup_requested = Signal()
+    # 「로그아웃」이 눌렸다 - 묻고 끊는 일은 바깥(창)이 한다(A-017)
+    logout_requested = Signal()
 
     def __init__(self, on_send, on_add_channel, on_leave_channel, on_set_avatar,
                  on_all_channels_left=None):
@@ -191,6 +193,14 @@ class ChatPage(QWidget):
         self.avatar_btn.setObjectName("secondary")
         self.avatar_btn.clicked.connect(lambda: self.on_set_avatar())
         right.addWidget(self.avatar_btn)
+        # 로그아웃은 프로필 변경 바로 밑 - 둘 다 "나"에 대한 일이다. 예전에는 채팅 화면에서
+        # 로그인 화면으로 가는 길이 없어서 채널을 전부 나가야 했다(A-017)
+        right.addSpacing(_CARD_TO_CONTROL_GAP)
+        self.logout_btn = QPushButton("로그아웃")
+        self.logout_btn.setObjectName("secondary")
+        self.logout_btn.setToolTip("로그인 화면으로 돌아갑니다 - 이름·서버·암호화를 바꿀 때 씁니다")
+        self.logout_btn.clicked.connect(self.logout_requested.emit)
+        right.addWidget(self.logout_btn)
         # 만든이 표시는 맨 아래에 가라앉힌다. 채널 사이드바에 있었지만 그쪽은 접을 수 있게
         # 되면서 접으면 통째로 사라져버려서, 항상 보이는 이쪽 열로 옮겼다
         right.addStretch(1)
